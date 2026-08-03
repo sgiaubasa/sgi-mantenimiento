@@ -422,7 +422,7 @@ router.put('/:id', authMW, async (req, res) => {
 
     if (periodicidad && aplicarDesde) {
       const fechaDesde = new Date(aplicarDesde + 'T00:00:00')
-      const mesInicio  = fechaDesde.getMonth()
+      const mesInicio  = req.body.mesInicio !== undefined ? Number(req.body.mesInicio) : fechaDesde.getMonth()
 
       // Comparar fecha EXACTA (día): si la fecha indicada coincide con el vigenciaDesde
       // actual, se actualiza en lugar de versionar. Así el usuario puede cambiar la

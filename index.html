@@ -867,7 +867,7 @@
                     <div class="form-row">
                         <div class="form-group">
                             <label>Nueva periodicidad</label>
-                            <select id="ep-periodicidad">
+                            <select id="ep-periodicidad" onchange="actualizarInfoEditarPeriodEvt()">
                                 <option value="diario">Diario</option>
                                 <option value="semanal">Semanal</option>
                                 <option value="quincenal">Quincenal</option>
@@ -883,6 +883,24 @@
                             <input type="date" id="ep-desde" onchange="actualizarInfoEditarPeriodEvt()">
                             <small class="helper-text">Días anteriores conservan la periodicidad actual. Podés indicar el día exacto del cambio.</small>
                         </div>
+                    </div>
+                    <div class="form-group" id="grupo-ep-mes-inicio" style="display:none;margin-top:12px">
+                        <label>Mes de inicio del ciclo</label>
+                        <select id="ep-mes-inicio">
+                            <option value="0">Enero</option>
+                            <option value="1">Febrero</option>
+                            <option value="2">Marzo</option>
+                            <option value="3">Abril</option>
+                            <option value="4">Mayo</option>
+                            <option value="5">Junio</option>
+                            <option value="6">Julio</option>
+                            <option value="7">Agosto</option>
+                            <option value="8">Septiembre</option>
+                            <option value="9">Octubre</option>
+                            <option value="10">Noviembre</option>
+                            <option value="11">Diciembre</option>
+                        </select>
+                        <small class="helper-text">Usá esto para forzar o corregir en qué mes arranca el ciclo de la tarea.</small>
                     </div>
                     <div id="ep-info" style="background:var(--warning-light);border:1.5px solid var(--warning-color);border-radius:10px;padding:10px 14px;font-size:12px;color:#7a5c00;line-height:1.5;display:none"></div>
                 </div>

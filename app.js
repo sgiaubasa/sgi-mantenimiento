@@ -1511,11 +1511,16 @@ function abrirModalEditarPeriod(id) {
   unidadesContainer.innerHTML = ''
   for (const u of (item.unidades || [])) unidadesContainer.appendChild(_crearChip(u))
 
-  // Periodicidad y "Aplicar desde"
+  // Periodicidad, Mes de inicio y "Aplicar desde"
   const periodActual = item.periodicidad
   const selPeriod = document.getElementById('ep-periodicidad')
   selPeriod.value = periodActual
   selPeriod.dataset.original = periodActual
+
+  const selMesInicio = document.getElementById('ep-mes-inicio')
+  if (selMesInicio) {
+    selMesInicio.value = (item.mesInicio !== undefined && item.mesInicio !== null) ? item.mesInicio.toString() : '0'
+  }
 
   // Selector de fecha exacta — por defecto hoy
   const ahora     = new Date()
@@ -1565,6 +1570,15 @@ function actualizarInfoEditarPeriodEvt() {
   const info        = document.getElementById('ep-info')
   if (!info) return
 
+  const grupoMes = document.getElementById('grupo-ep-mes-inicio')
+  if (grupoMes) {
+    if (['bimestral', 'trimestral', 'semestral', 'anual'].includes(periodNuevo)) {
+      grupoMes.style.display = 'block'
+    } else {
+      grupoMes.style.display = 'none'
+    }
+  }
+
   if (!desde || !periodNuevo) { info.style.display = 'none'; return }
 
   const PERIOD_LBL = { diario:'Diario', semanal:'Semanal', quincenal:'Quincenal', mensual:'Mensual', bimestral:'Bimestral', trimestral:'Trimestral', semestral:'Semestral', anual:'Anual' }
@@ -1598,6 +1612,9 @@ async function guardarCambioPeriod() {
   const vigDesde     = document.getElementById('ep-vigencia-desde')?.value || ''
   const vigHasta     = document.getElementById('ep-vigencia-hasta')?.value || ''
 
+  const selMesInicio = document.getElementById('ep-mes-inicio')
+  const mesInicio = selMesInicio && document.getElementById('grupo-ep-mes-inicio').style.display !== 'none' ? Number(selMesInicio.value) : undefined
+
   // Verificar si las fechas de vigencia cambiaron respecto al item original
   const itemOrig = (window._planItemsCache || {})[id]
   const toLocalDate = d => d ? new Date(d).toISOString().split('T')[0] : ''
@@ -1607,6 +1624,7 @@ async function guardarCambioPeriod() {
 
   const periodOrig  = document.getElementById('ep-periodicidad')?.dataset.original
   const perioCambio = periodicidad !== periodOrig
+  const mesCambio   = mesInicio !== undefined && mesInicio !== itemOrig?.mesInicio
 
   try {
     // 1. Corrección directa de fechas (PATCH) — nunca crea versión nueva
@@ -1617,17 +1635,19 @@ async function guardarCambioPeriod() {
       })
     }
 
-    // 2. Solo versionar si cambió la periodicidad
+    // 2. Solo versionar si cambió la periodicidad (mesInicio cambio se actualiza in-place si no cambia periodicidad)
     if (perioCambio) {
       await apiFetch(`/plan/${id}`, {
         method: 'PUT',
-        body: JSON.stringify({ periodicidad, aplicarDesde, tareas, unidades })
+        body: JSON.stringify({ periodicidad, aplicarDesde, tareas, unidades, mesInicio })
       })
     } else {
-      // Sin cambio de periodicidad → actualizar tareas/unidades en el ítem actual (sin versionar)
+      // Sin cambio de periodicidad → actualizar tareas/unidades y mesInicio en el ítem actual (sin versionar)
+      const bodyUpdate = { tareas, unidades }
+      if (mesCambio) bodyUpdate.mesInicio = mesInicio
       await apiFetch(`/plan/${id}`, {
         method: 'PUT',
-        body: JSON.stringify({ tareas, unidades })
+        body: JSON.stringify(bodyUpdate)
       })
     }
 
