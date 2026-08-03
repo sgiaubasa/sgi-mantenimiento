@@ -1538,6 +1538,9 @@ function abrirModalEditarPeriod(id) {
   document.getElementById('ep-periodicidad').onchange = function () {
     actualizarInfoEditarPeriodEvt()
   }
+
+  // Force update to show/hide mesInicio based on current periodicidad
+  actualizarInfoEditarPeriodEvt()
   document.getElementById('modal-editar-period').style.display = 'flex'
 }
 
