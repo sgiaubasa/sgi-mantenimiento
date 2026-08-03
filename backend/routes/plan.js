@@ -201,8 +201,10 @@ router.get('/cumplimiento', authMW, async (req, res) => {
       // Cap a nivel tipo y sumar totales del mes
       let planificado = 0, ejecutado = 0
       for (const prefixKey of Object.keys(tiposEjec)) {
-        planificado += tiposPlan[prefixKey] || 0
-        ejecutado   += tiposPlan[prefixKey] ? Math.min(tiposEjec[prefixKey] || 0, tiposPlan[prefixKey]) : tiposEjec[prefixKey]
+        const plan = tiposPlan[prefixKey] || 0
+        planificado += plan
+        // Capping estricto: no sumar ejecutado si no estaba planificado
+        ejecutado   += Math.min(tiposEjec[prefixKey] || 0, plan)
       }
 
       return { mes, planificado, ejecutado, porcentaje: planificado > 0 ? Math.round((ejecutado / planificado) * 100) : null }
@@ -354,18 +356,18 @@ router.get('/cumplimiento/detalle', authMW, async (req, res) => {
             const key = `${equipoNombre}||${prefixKey}`
             if (!tiposDelMes[key]) tiposDelMes[key] = { equipo: equipoNombre, codigoPrefix: prefixKey, planificado: 0, ejecutado: 0 }
             tiposDelMes[key].ejecutado += ejecutadoPorPrefix[mes][prefixKey]
-            prefixContado.add(prefixKey)
+        prefixContado.add(prefixKey)
           }
         }
       }
 
-      const detalle = Object.values(tiposDelMes)
-        .filter(t => t.planificado > 0 || t.ejecutado > 0)
+        const detalle = Object.values(tiposDelMes)
         .map(t => {
-          const ejec = t.planificado > 0 ? Math.min(t.ejecutado, t.planificado) : t.ejecutado
-          const porcentaje = t.planificado > 0 ? Math.round((ejec / t.planificado) * 100) : (ejec > 0 ? 100 : 0)
+          const ejec = Math.min(t.ejecutado, t.planificado)
+          const porcentaje = t.planificado > 0 ? Math.round((ejec / t.planificado) * 100) : 0
           return { equipo: t.equipo, codigoPrefix: t.codigoPrefix, planificado: t.planificado, ejecutado: ejec, porcentaje }
         })
+        .filter(t => t.planificado > 0)
         .sort((a, b) => a.equipo.localeCompare(b.equipo))
 
       const totalPlan = detalle.reduce((s, d) => s + d.planificado, 0)
