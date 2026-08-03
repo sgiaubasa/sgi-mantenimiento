@@ -154,8 +154,7 @@ router.get('/cumplimiento', authMW, async (req, res) => {
         const diasActivos = Math.max(0, diaFin - diaInicio + 1)
 
         const frec = frecuenciaParcial(item.periodicidad, diasActivos, diasMes, mesIdx, item.mesInicio || 0)
-        if (frec === 0) continue
-
+        
         const cantUnidades = item.unidades?.length || 1
         const cantTareas   = item.tareas.length
         const planItem     = frec * cantUnidades * cantTareas
@@ -166,6 +165,8 @@ router.get('/cumplimiento', authMW, async (req, res) => {
 
         // byId: inspecciones que apuntan directamente a esta versión del ítem
         tiposEjec[prefixKey] += ejecutadoPorItemId[mes]?.[item._id.toString()] || 0
+        // Marcar este ID como contado
+        if (ejecutadoPorItemId[mes]) delete ejecutadoPorItemId[mes][item._id.toString()]
 
         // byPrefix: solo una vez por prefix (incluye huérfanos + legacy)
         if (!prefixContado.has(prefixKey)) {
@@ -174,11 +175,34 @@ router.get('/cumplimiento', authMW, async (req, res) => {
         }
       }
 
+      // Sumar ejecuciones huérfanas de items activos pero no vigentes este mes
+      if (ejecutadoPorItemId[mes]) {
+        for (const pid of Object.keys(ejecutadoPorItemId[mes])) {
+          const item = items.find(i => i._id.toString() === pid)
+          if (item) {
+            const prefixKey = (item.codigoPrefix || '_').toUpperCase()
+            if (!tiposEjec[prefixKey]) tiposEjec[prefixKey] = 0
+            tiposEjec[prefixKey] += ejecutadoPorItemId[mes][pid]
+          }
+        }
+      }
+      
+      // Sumar ejecuciones huérfanas por prefix que no entraron
+      if (ejecutadoPorPrefix[mes]) {
+        for (const prefixKey of Object.keys(ejecutadoPorPrefix[mes])) {
+          if (!prefixContado.has(prefixKey)) {
+            if (!tiposEjec[prefixKey]) tiposEjec[prefixKey] = 0
+            tiposEjec[prefixKey] += ejecutadoPorPrefix[mes][prefixKey]
+            prefixContado.add(prefixKey)
+          }
+        }
+      }
+
       // Cap a nivel tipo y sumar totales del mes
       let planificado = 0, ejecutado = 0
-      for (const prefixKey of Object.keys(tiposPlan)) {
-        planificado += tiposPlan[prefixKey]
-        ejecutado   += Math.min(tiposEjec[prefixKey] || 0, tiposPlan[prefixKey])
+      for (const prefixKey of Object.keys(tiposEjec)) {
+        planificado += tiposPlan[prefixKey] || 0
+        ejecutado   += tiposPlan[prefixKey] ? Math.min(tiposEjec[prefixKey] || 0, tiposPlan[prefixKey]) : tiposEjec[prefixKey]
       }
 
       return { mes, planificado, ejecutado, porcentaje: planificado > 0 ? Math.round((ejecutado / planificado) * 100) : null }
@@ -292,12 +316,14 @@ router.get('/cumplimiento/detalle', authMW, async (req, res) => {
         const diasActivos = Math.max(0, diaFin - diaInicio + 1)
 
         const frec = frecuenciaParcial(item.periodicidad, diasActivos, diasMes, mesIdx, item.mesInicio || 0)
-        if (frec === 0) continue
+        
         const cantUnidades = item.unidades?.length || 1
         const cantTareas   = item.tareas.length
         tipo.planificado += frec * cantUnidades * cantTareas
 
         const byId = ejecutadoPorItemId[mes]?.[item._id.toString()] || 0
+        if (ejecutadoPorItemId[mes]) delete ejecutadoPorItemId[mes][item._id.toString()]
+        
         const prefixKey = (item.codigoPrefix || '').toUpperCase()
         let byPrefix = 0
         if (!prefixContado.has(prefixKey)) {
@@ -307,11 +333,38 @@ router.get('/cumplimiento/detalle', authMW, async (req, res) => {
         tipo.ejecutado += byId + byPrefix
       }
 
+      // Sumar ejecuciones huérfanas de items activos pero no vigentes este mes
+      if (ejecutadoPorItemId[mes]) {
+        for (const pid of Object.keys(ejecutadoPorItemId[mes])) {
+          const item = items.find(i => i._id.toString() === pid)
+          if (item) {
+            const prefixKey = (item.codigoPrefix || '').toUpperCase()
+            const key  = `${item.equipo}||${prefixKey}`
+            if (!tiposDelMes[key]) tiposDelMes[key] = { equipo: item.equipo, codigoPrefix: prefixKey, planificado: 0, ejecutado: 0 }
+            tiposDelMes[key].ejecutado += ejecutadoPorItemId[mes][pid]
+          }
+        }
+      }
+      
+      // Sumar ejecuciones huérfanas por prefix que no entraron
+      if (ejecutadoPorPrefix[mes]) {
+        for (const prefixKey of Object.keys(ejecutadoPorPrefix[mes])) {
+          if (!prefixContado.has(prefixKey)) {
+            const equipoNombre = items.find(i => (i.codigoPrefix || '').toUpperCase() === prefixKey)?.equipo || prefixKey
+            const key = `${equipoNombre}||${prefixKey}`
+            if (!tiposDelMes[key]) tiposDelMes[key] = { equipo: equipoNombre, codigoPrefix: prefixKey, planificado: 0, ejecutado: 0 }
+            tiposDelMes[key].ejecutado += ejecutadoPorPrefix[mes][prefixKey]
+            prefixContado.add(prefixKey)
+          }
+        }
+      }
+
       const detalle = Object.values(tiposDelMes)
-        .filter(t => t.planificado > 0)
+        .filter(t => t.planificado > 0 || t.ejecutado > 0)
         .map(t => {
-          const ejec = Math.min(t.ejecutado, t.planificado)
-          return { equipo: t.equipo, codigoPrefix: t.codigoPrefix, planificado: t.planificado, ejecutado: ejec, porcentaje: Math.round((ejec / t.planificado) * 100) }
+          const ejec = t.planificado > 0 ? Math.min(t.ejecutado, t.planificado) : t.ejecutado
+          const porcentaje = t.planificado > 0 ? Math.round((ejec / t.planificado) * 100) : (ejec > 0 ? 100 : 0)
+          return { equipo: t.equipo, codigoPrefix: t.codigoPrefix, planificado: t.planificado, ejecutado: ejec, porcentaje }
         })
         .sort((a, b) => a.equipo.localeCompare(b.equipo))
 
