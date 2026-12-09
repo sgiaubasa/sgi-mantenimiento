@@ -111,9 +111,9 @@ function iniciarDashboard() {
   document.getElementById('user-rol').textContent    = { admin: 'Administrador', supervisor: 'Supervisor', operador: 'Operador' }[usuarioActual.rol] || usuarioActual.rol
   document.getElementById('user-avatar').textContent = iniciales
 
-  if (usuarioActual.rol === 'admin') {
-    document.querySelectorAll('.admin-only').forEach(el => el.style.display = 'flex')
-  }
+  document.querySelectorAll('.admin-only').forEach(el => {
+    el.style.display = usuarioActual.rol === 'admin' ? 'flex' : 'none'
+  })
 
   aplicarFiltroEstaciones()
   inicializarCharts()
@@ -123,28 +123,44 @@ function iniciarDashboard() {
 function aplicarFiltroEstaciones() {
   if (!usuarioActual) return
   const estaciones = usuarioActual.estaciones || []
-  if (usuarioActual.rol === 'admin' || estaciones.includes('Todas')) return
-  
-  // Selectores a filtrar
+  const esFull = usuarioActual.rol === 'admin' || estaciones.includes('Todas')
+
   const selectores = [
     '#resumen-estacion', '#plan-estacion', '#estacion-manual',
-    '#hist-estacion', '#repo-estacion', '#dc-estacion', '#ip-estacion'
-  ];
-  
+    '#hist-estacion', '#pend-estacion', '#repo-estacion',
+    '#dc-estacion', '#ip-estacion', '#manual-estacion',
+    '#form-filtro-estacion', '#fm-estacion'
+  ]
+
   selectores.forEach(selector => {
     document.querySelectorAll(selector).forEach(sel => {
+      // Guardar opciones originales la primera vez para poder restaurarlas al cambiar de usuario
+      if (!sel.dataset.origOptions) {
+        sel.dataset.origOptions = sel.innerHTML
+      } else {
+        sel.innerHTML = sel.dataset.origOptions
+      }
+
+      if (esFull) return
+
       Array.from(sel.options).forEach(opt => {
-        // Ignoramos opciones vacías como "Todas las estaciones" si es que la dejamos, 
-        // pero el requerimiento es que ni las vea. Mejor ocultar todo lo que no está.
-        // Solo dejamos la opción con value "" (Todas) si aplica, pero si no tiene "Todas",
-        // es mejor forzar la primera que tenga.
-        if (opt.value && !estaciones.includes(opt.value)) {
-            opt.remove();
+        if (!opt.value) {
+          // Si tiene más de 1 sector y es un filtro (no un campo required de carga), dejar "Mis sectores";
+          // si tiene solo 1 sector (o 0), eliminar la opción "Todas las estaciones"
+          if (estaciones.length > 1 && !sel.required) {
+            opt.textContent = 'Mis sectores'
+          } else {
+            opt.remove()
+          }
+        } else if (!estaciones.includes(opt.value)) {
+          opt.remove()
         }
       })
-      // Si la opción seleccionada quedó eliminada o vacía, seleccionar la primera válida
-      if (sel.options.length > 0 && !sel.value) {
-          sel.value = sel.options[0].value;
+
+      if (sel.options.length === 0) {
+        sel.innerHTML = '<option value="">Sin sector asignado</option>'
+      } else {
+        sel.value = sel.options[0].value
       }
     })
   })
@@ -166,6 +182,11 @@ const viewMeta = {
     title: 'Plan de Mantenimiento Preventivo',
     subtitle: 'Análisis automático con IA · Gestión de desvíos',
     onEnter: () => { loadKpis(); loadCumplimiento() }
+  },
+  'view-formularios': {
+    title: 'Formularios Digitales',
+    subtitle: 'Generá links de verificación para supervisores vinculados al Plan de Mantenimiento',
+    onEnter: () => loadFormularios()
   },
   'view-repositorio': {
     title: 'Repositorio de Verificaciones',
@@ -857,42 +878,112 @@ function resetFlujoAnalisis() {
 }
 
 // ─── Desvíos Pendientes ───────────────────────────────────────────────────────
+let desviosPendientesCache = {}
+
 async function loadDesviosPendientes() {
   const lista = document.getElementById('desvios-lista')
+  if (!lista) return
   lista.innerHTML = '<p class="empty-state">Cargando...</p>'
+  const estacion = document.getElementById('pend-estacion')?.value || ''
+  const params   = new URLSearchParams()
+  if (estacion) params.append('estacion', estacion)
   try {
-    const desvios = await apiFetch('/desvios/pendientes')
-    setText('kpi-desvios-abiertos', desvios?.length ?? '—')
-    if (!desvios?.length) {
+    const desvios = await apiFetch('/desvios/pendientes' + (params.toString() ? '?' + params : ''))
+    if (!desvios) return
+    desviosPendientesCache = {}
+    desvios.forEach(d => { desviosPendientesCache[d._id] = d })
+    setText('kpi-desvios-abiertos', desvios.length)
+    const badge = document.getElementById('badge-pendientes')
+    if (badge && !estacion) { badge.textContent = desvios.length; badge.style.display = desvios.length > 0 ? 'inline-flex' : 'none' }
+    if (!desvios.length) {
       lista.innerHTML = `<div class="empty-state-card"><span style="font-size:2rem">✓</span><p>No hay desvíos pendientes.</p></div>`
       return
     }
-    lista.innerHTML = desvios.map(d => `
-      <div class="desvio-card">
+    const sinCompletar = desvios.filter(d => d.requiereCompletar).length
+    const banner = sinCompletar > 0
+      ? `<div style="background:#FFFBEB;border:1px solid #F59E0B;border-radius:12px;padding:12px 16px;margin-bottom:14px;color:#92400E;font-size:13.5px;display:flex;align-items:center;gap:10px">
+           <span style="font-size:18px">⚠</span>
+           <div><strong>${sinCompletar} desvío${sinCompletar > 1 ? 's' : ''} proveniente${sinCompletar > 1 ? 's' : ''} de formularios digitales</strong> ${sinCompletar > 1 ? 'requieren' : 'requiere'} que el Jefe de Estación complete la descripción, acción a implementar y fecha estimada.</div>
+         </div>`
+      : ''
+
+    lista.innerHTML = banner + desvios.map(d => {
+      const reqComp = Boolean(d.requiereCompletar)
+      return `
+      <div class="desvio-card" style="${reqComp ? 'border:2px solid #F59E0B;background:#FFFDF5' : ''}">
         <div class="desvio-card-header">
-          <div style="display:flex;align-items:center;gap:10px">
-            <span class="equipo-codigo">${d.codigoEquipo}</span>
-            <strong>${d.descripcionEquipo || ''}</strong>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <span class="equipo-codigo">${escHtml(d.codigoEquipo)}</span>
+            <strong>${escHtml(d.descripcionEquipo || '')}</strong>
+            ${d.origenFormulario ? '<span style="background:#EEF2FF;color:#4318FF;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600">Formulario digital</span>' : ''}
           </div>
-          <span class="badge-pendiente">PENDIENTE</span>
+          ${reqComp
+            ? '<span style="background:#FEF3C7;color:#B45309;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700">⚠ COMPLETAR GESTIÓN</span>'
+            : '<span class="badge-pendiente">PENDIENTE</span>'}
         </div>
         <div class="desvio-card-body">
-          <div class="desvio-dato"><span>Falla detectada</span><p>${d.observacionFalla || '—'}</p></div>
-          <div class="desvio-dato"><span>Desvío</span><p>${d.descripcionDesvio}</p></div>
-          <div class="desvio-dato"><span>Acción planificada</span><p>${d.accionImplementar}</p></div>
-          <div class="desvio-dato"><span>Fecha estimada</span><p>${formatDate(d.fechaEstimadaEjecucion)}</p></div>
-          <div class="desvio-dato"><span>Origen</span><p>${d.idInspeccionOrigen?.estacion || '—'} · ${formatDate(d.idInspeccionOrigen?.fecha)}</p></div>
+          <div class="desvio-dato"><span>Falla detectada</span><p>${escHtml(d.observacionFalla || '—')}</p></div>
+          <div class="desvio-dato"><span>Desvío</span><p>${d.descripcionDesvio ? escHtml(d.descripcionDesvio) : '<em style="color:#B45309">Pendiente de completar</em>'}</p></div>
+          <div class="desvio-dato"><span>Acción planificada</span><p>${d.accionImplementar ? escHtml(d.accionImplementar) : '<em style="color:#B45309">Pendiente de completar</em>'}</p></div>
+          <div class="desvio-dato"><span>Fecha estimada</span><p>${d.fechaEstimadaEjecucion ? formatDate(d.fechaEstimadaEjecucion) : '<em style="color:#B45309">Sin definir</em>'}</p></div>
+          <div class="desvio-dato"><span>Origen</span><p>${escHtml(d.idInspeccionOrigen?.estacion || '—')} · ${formatDate(d.idInspeccionOrigen?.fecha)}${d.reportadoPor ? ' · Reportó: ' + escHtml(d.reportadoPor) : ''}</p></div>
         </div>
-        <div class="desvio-card-footer">
-          <button class="btn-primary btn-sm" onclick="abrirModalCierre('${d._id}','${d.codigoEquipo}','${escHtml(d.descripcionEquipo)}','${escHtml(d.descripcionDesvio)}')">
-            Registrar Cierre
-          </button>
+        <div class="desvio-card-footer" style="display:flex;gap:8px;flex-wrap:wrap">
+          ${reqComp
+            ? `<button class="btn-primary btn-sm" style="background:#D97706" onclick="abrirModalCompletarDesvio('${d._id}')">✏ Completar Desvío</button>`
+            : `<button class="btn-primary btn-sm" onclick="abrirModalCierre('${d._id}','${escHtml(d.codigoEquipo)}','${escHtml(d.descripcionEquipo)}','${escHtml(d.descripcionDesvio)}')">Registrar Cierre</button>`}
         </div>
-      </div>`).join('')
+      </div>`
+    }).join('')
   } catch (err) {
     lista.innerHTML = `<p class="empty-state" style="color:var(--danger-color)">Error: ${err.message}</p>`
   }
 }
+
+function abrirModalCompletarDesvio(id) {
+  const d = desviosPendientesCache[id]
+  if (!d) return
+  document.getElementById('cd-id').value = id
+  document.getElementById('cd-info').innerHTML = `
+    <div><strong>${escHtml(d.codigoEquipo)}</strong>${d.descripcionEquipo ? ' — ' + escHtml(d.descripcionEquipo) : ''}</div>
+    <div style="margin-top:4px;color:#991B1B"><strong>Falla reportada:</strong> ${escHtml(d.observacionFalla || '—')}</div>
+    <div style="margin-top:4px;color:var(--text-secondary)"><strong>Sector:</strong> ${escHtml(d.idInspeccionOrigen?.estacion || '—')} · <strong>Fecha:</strong> ${formatDate(d.idInspeccionOrigen?.fecha)}${d.reportadoPor ? ' · <strong>Reportó:</strong> ' + escHtml(d.reportadoPor) : ''}</div>`
+  document.getElementById('cd-descripcion').value = d.descripcionDesvio || d.observacionFalla || ''
+  document.getElementById('cd-accion').value      = d.accionImplementar || ''
+  document.getElementById('cd-fecha').value       = d.fechaEstimadaEjecucion ? toLocalISODate(d.fechaEstimadaEjecucion) : ''
+  document.getElementById('modal-completar-desvio').style.display = 'flex'
+}
+
+function cerrarModalCompletarDesvio() {
+  document.getElementById('modal-completar-desvio').style.display = 'none'
+}
+
+document.getElementById('form-completar-desvio')?.addEventListener('submit', async e => {
+  e.preventDefault()
+  const id  = document.getElementById('cd-id').value
+  const btn = document.getElementById('cd-btn-guardar')
+  const body = {
+    descripcionDesvio:      document.getElementById('cd-descripcion').value.trim(),
+    accionImplementar:      document.getElementById('cd-accion').value.trim(),
+    fechaEstimadaEjecucion: document.getElementById('cd-fecha').value
+  }
+  if (!body.descripcionDesvio || !body.accionImplementar || !body.fechaEstimadaEjecucion) {
+    showNotification('Completá todos los campos obligatorios.', 'error')
+    return
+  }
+  try {
+    if (btn) { btn.disabled = true; btn.textContent = 'Guardando...' }
+    await apiFetch(`/desvios/${id}/completar`, { method: 'PUT', body: JSON.stringify(body) })
+    showNotification('Gestión del desvío completada.')
+    cerrarModalCompletarDesvio()
+    loadDesviosPendientes()
+    loadHistorialDesvios()
+  } catch (err) {
+    showNotification('Error: ' + err.message, 'error')
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Guardar Gestión' }
+  }
+})
 
 function abrirModalCierre(id, codigo, descripcionEquipo, descripcionDesvio) {
   desvioIdParaCerrar = id
@@ -924,28 +1015,58 @@ document.getElementById('form-cerrar-desvio')?.addEventListener('submit', async 
 })
 
 // ─── Usuarios ─────────────────────────────────────────────────────────────────
+let usuariosCache = {}
+
 async function loadUsuarios() {
   const lista = document.getElementById('usuarios-lista')
+  if (!lista) return
   lista.innerHTML = '<p class="empty-state">Cargando...</p>'
   try {
-    const usuarios = await apiFetch('/usuarios')
-    if (!usuarios?.length) { lista.innerHTML = '<p class="empty-state">No hay usuarios.</p>'; return }
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 15000)
+    let usuarios
+    try {
+      usuarios = await apiFetch('/usuarios', { signal: controller.signal })
+    } finally {
+      clearTimeout(timer)
+    }
+    if (!usuarios) return
+    if (!Array.isArray(usuarios) || !usuarios.length) {
+      lista.innerHTML = '<p class="empty-state">No hay usuarios cargados.</p>'
+      return
+    }
+    usuariosCache = {}
+    usuarios.forEach(u => { usuariosCache[u._id] = u })
     const roles = { admin: 'Administrador', supervisor: 'Supervisor', operador: 'Operador' }
     lista.innerHTML = `
+      <div style="overflow-x:auto">
       <table class="tabla-usuarios">
-        <thead><tr><th>Nombre</th><th>Email</th><th>Rol</th><th>Estaciones</th><th>Estado</th><th></th></tr></thead>
-        <tbody>${usuarios.map(u => `
+        <thead><tr><th>Nombre</th><th>Email</th><th>Rol</th><th>Sectores / Estaciones</th><th>Estado</th><th>Acciones</th></tr></thead>
+        <tbody>${usuarios.map(u => {
+          const estTxt = u.estaciones?.length
+            ? u.estaciones.join(', ')
+            : (u.rol === 'admin' ? 'Todas' : '<span style="color:var(--danger-color);font-weight:600">Sin sector asignado</span>')
+          const esYo = usuarioActual && u._id === usuarioActual._id
+          return `
           <tr class="${!u.activo ? 'usuario-inactivo' : ''}">
-            <td><strong>${u.nombre}</strong></td>
-            <td>${u.email}</td>
+            <td><strong>${escHtml(u.nombre)}</strong></td>
+            <td>${escHtml(u.email)}</td>
             <td><span class="rol-badge rol-${u.rol}">${roles[u.rol] || u.rol}</span></td>
-            <td>${u.estaciones?.length ? u.estaciones.join(', ') : 'Todas'}</td>
+            <td>${estTxt}</td>
             <td><span class="${u.activo ? 'badge-activo' : 'badge-inactivo'}">${u.activo ? 'Activo' : 'Inactivo'}</span></td>
-            <td><button class="btn-secondary btn-sm" onclick="editarUsuario('${u._id}','${escHtml(u.nombre)}','${u.email}','${u.rol}',${JSON.stringify(u.estaciones||[]).replace(/\"/g, '&quot;')},${u.activo})">Editar</button></td>
-          </tr>`).join('')}
+            <td style="white-space:nowrap;display:flex;gap:6px">
+              <button class="btn-secondary btn-sm" onclick="editarUsuarioPorId('${u._id}')">Editar</button>
+              ${!esYo ? `<button class="btn-secondary btn-sm" style="color:var(--danger-color)" onclick="eliminarUsuario('${u._id}')">Eliminar</button>` : ''}
+            </td>
+          </tr>`
+        }).join('')}
         </tbody>
-      </table>`
-  } catch (err) { lista.innerHTML = `<p class="empty-state" style="color:var(--danger-color)">${err.message}</p>` }
+      </table>
+      </div>`
+  } catch (err) {
+    const msg = err.name === 'AbortError' ? 'El servidor tardó demasiado en responder.' : err.message
+    lista.innerHTML = `<div class="empty-state" style="color:var(--danger-color)"><p>Error al cargar usuarios: ${escHtml(msg)}</p><button class="btn-secondary btn-sm" style="margin-top:8px" onclick="loadUsuarios()">↺ Reintentar</button></div>`
+  }
 }
 
 function abrirModalUsuario() {
@@ -954,8 +1075,18 @@ function abrirModalUsuario() {
   document.getElementById('form-usuario').reset()
   document.getElementById('usuario-id').value = ''
   document.getElementById('pass-hint').style.display = 'none'
+  const actGrp = document.getElementById('u-activo-group')
+  if (actGrp) actGrp.style.display = 'none'
+  const actChk = document.getElementById('u-activo')
+  if (actChk) actChk.checked = true
   document.querySelectorAll('#estaciones-check input').forEach(c => c.checked = false)
   document.getElementById('modal-usuario').style.display = 'flex'
+}
+
+function editarUsuarioPorId(id) {
+  const u = usuariosCache[id]
+  if (!u) return
+  editarUsuario(u._id, u.nombre, u.email, u.rol, u.estaciones || [], u.activo)
 }
 
 function editarUsuario(id, nombre, email, rol, estaciones, activo) {
@@ -967,8 +1098,24 @@ function editarUsuario(id, nombre, email, rol, estaciones, activo) {
   document.getElementById('u-rol').value       = rol
   document.getElementById('u-password').value  = ''
   document.getElementById('pass-hint').style.display = 'inline'
-  document.querySelectorAll('#estaciones-check input').forEach(c => { c.checked = estaciones.includes(c.value) })
+  const actGrp = document.getElementById('u-activo-group')
+  if (actGrp) actGrp.style.display = 'block'
+  const actChk = document.getElementById('u-activo')
+  if (actChk) actChk.checked = activo !== false
+  const estArr = Array.isArray(estaciones) ? estaciones : []
+  document.querySelectorAll('#estaciones-check input').forEach(c => { c.checked = estArr.includes(c.value) })
   document.getElementById('modal-usuario').style.display = 'flex'
+}
+
+async function eliminarUsuario(id) {
+  const u = usuariosCache[id]
+  const nombre = u?.nombre || 'este usuario'
+  if (!confirm(`¿Eliminar definitivamente a "${nombre}"?`)) return
+  try {
+    await apiFetch(`/usuarios/${id}`, { method: 'DELETE' })
+    showNotification('Usuario eliminado.')
+    loadUsuarios()
+  } catch (err) { showNotification('Error: ' + err.message, 'error') }
 }
 
 function cerrarModalUsuario() {
@@ -977,12 +1124,21 @@ function cerrarModalUsuario() {
 
 document.getElementById('form-usuario')?.addEventListener('submit', async e => {
   e.preventDefault()
+  const rol = document.getElementById('u-rol').value
   const estaciones = Array.from(document.querySelectorAll('#estaciones-check input:checked')).map(c => c.value)
+  if (rol !== 'admin' && estaciones.length === 0) {
+    showNotification('Seleccioná al menos un sector / estación para este usuario.', 'error')
+    return
+  }
   const body = {
-    nombre:     document.getElementById('u-nombre').value,
-    email:      document.getElementById('u-email').value,
-    rol:        document.getElementById('u-rol').value,
+    nombre:     document.getElementById('u-nombre').value.trim(),
+    email:      document.getElementById('u-email').value.trim(),
+    rol,
     estaciones
+  }
+  if (usuarioEditandoId) {
+    const actChk = document.getElementById('u-activo')
+    if (actChk) body.activo = actChk.checked
   }
   const pass = document.getElementById('u-password').value
   if (pass) body.password = pass
@@ -2189,13 +2345,299 @@ function cerrarSidebar() {
   document.getElementById('sidebar-overlay')?.classList.remove('open')
 }
 
+// ─── Formularios Digitales ────────────────────────────────────────────────────
+let formulariosCache = {}
+let fmPlanItemsCache = []
+let fmImagenesExistentes = []
+
+function getLinkFormulario(slug) {
+  return `${window.location.origin}/form.html?id=${encodeURIComponent(slug)}`
+}
+
+async function loadFormularios() {
+  const lista = document.getElementById('formularios-lista')
+  if (!lista) return
+  lista.innerHTML = '<p class="empty-state">Cargando...</p>'
+  const estacion = document.getElementById('form-filtro-estacion')?.value || ''
+  const params = new URLSearchParams()
+  if (estacion) params.append('estacion', estacion)
+  try {
+    const forms = await apiFetch('/formularios' + (params.toString() ? '?' + params : ''))
+    if (!forms) return
+    formulariosCache = {}
+    forms.forEach(f => { formulariosCache[f._id] = f })
+    if (!forms.length) {
+      lista.innerHTML = '<div class="empty-state-card"><p>No hay formularios creados todavía. Hacé clic en <strong>+ Nuevo Formulario</strong> para generar uno y obtener el link para supervisores.</p></div>'
+      return
+    }
+    lista.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px">` + forms.map(f => {
+      const link = getLinkFormulario(f.slug)
+      const planTxt = f.planItemId?.equipo ? `${f.planItemId.equipo}` : 'Sin vincular al plan'
+      const secCount = (f.secciones || []).length
+      return `
+        <div style="border:1px solid #E0E5F2;border-radius:14px;padding:16px;background:var(--surface-color);display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+            <div>
+              <strong style="font-size:14.5px;color:var(--text-primary)">${escHtml(f.titulo)}</strong>
+              ${f.codigoRegistro ? `<div style="font-size:11.5px;color:var(--text-secondary);font-style:italic;margin-top:2px">${escHtml(f.codigoRegistro)}</div>` : ''}
+            </div>
+            <span style="background:var(--primary-light);color:var(--primary-color);padding:3px 9px;border-radius:999px;font-size:11px;font-weight:600;white-space:nowrap">${escHtml(f.estacion)}</span>
+          </div>
+          <div style="font-size:12.5px;color:var(--text-secondary);display:flex;flex-direction:column;gap:3px">
+            <span><strong>Plan vinculado:</strong> ${escHtml(planTxt)}</span>
+            <span><strong>Secciones:</strong> ${secCount} · <strong>Respuestas:</strong> ${f.respuestasCount || 0}</span>
+          </div>
+          <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:6px 9px;font-size:11.5px;color:var(--text-secondary);word-break:break-all">${escHtml(link)}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto">
+            <button class="btn-primary btn-sm" onclick="copiarLinkFormulario('${f.slug}')">📋 Copiar link</button>
+            <a class="btn-secondary btn-sm" href="${link}" target="_blank" style="text-decoration:none">↗ Abrir</a>
+            <button class="btn-secondary btn-sm" onclick="abrirModalFormulario('${f._id}')">✏ Editar</button>
+            <button class="btn-secondary btn-sm" style="color:var(--danger-color)" onclick="eliminarFormulario('${f._id}')">✕</button>
+          </div>
+        </div>`
+    }).join('') + `</div>`
+  } catch (err) {
+    lista.innerHTML = `<p class="empty-state" style="color:var(--danger-color)">Error: ${escHtml(err.message)}</p>`
+  }
+}
+
+async function copiarLinkFormulario(slug) {
+  const link = getLinkFormulario(slug)
+  try {
+    await navigator.clipboard.writeText(link)
+    showNotification('Link copiado al portapapeles. Ya podés pasárselo a los supervisores.')
+  } catch {
+    prompt('Copiá este link para los supervisores:', link)
+  }
+}
+
+async function abrirModalFormulario(id = null) {
+  document.getElementById('form-builder').reset()
+  document.getElementById('fm-id').value = id || ''
+  document.getElementById('fm-secciones-container').innerHTML = ''
+  document.getElementById('fm-imagenes-existentes').innerHTML = ''
+  fmImagenesExistentes = []
+
+  if (id && formulariosCache[id]) {
+    const f = formulariosCache[id]
+    document.getElementById('modal-formulario-titulo').textContent = 'Editar Formulario Digital'
+    document.getElementById('fm-estacion').value = f.estacion
+    document.getElementById('fm-titulo').value   = f.titulo || ''
+    document.getElementById('fm-codigo').value   = f.codigoRegistro || ''
+    document.getElementById('fm-desc').value     = f.descripcion || ''
+    document.getElementById('fm-elegir-peaje').checked = Boolean(f.permitirElegirEstacion)
+    await cargarPlanItemsFormulario(f.planItemId?._id || f.planItemId || '')
+    ;(f.secciones || []).forEach(sec => agregarSeccionBuilder(sec.tipo, sec))
+    fmImagenesExistentes = (f.imagenesApoyo || []).map(i => ({ _id: i._id, titulo: i.titulo || i.nombre || 'Imagen' }))
+    renderImagenesExistentesBuilder()
+  } else {
+    document.getElementById('modal-formulario-titulo').textContent = 'Nuevo Formulario Digital'
+    // Si el usuario tiene una única estación, pre-seleccionarla y cargar su plan
+    const estSel = document.getElementById('fm-estacion')
+    if (estSel.value) await cargarPlanItemsFormulario()
+    agregarSeccionBuilder('checklist')
+  }
+  document.getElementById('modal-formulario').style.display = 'flex'
+}
+
+function cerrarModalFormulario() {
+  document.getElementById('modal-formulario').style.display = 'none'
+}
+
+function renderImagenesExistentesBuilder() {
+  const cont = document.getElementById('fm-imagenes-existentes')
+  if (!cont) return
+  if (!fmImagenesExistentes.length) { cont.innerHTML = ''; return }
+  cont.innerHTML = fmImagenesExistentes.map((img, idx) => `
+    <span style="display:inline-flex;align-items:center;gap:6px;background:#EEF2FF;color:#4318FF;padding:4px 10px;border-radius:999px;font-size:12px">
+      🖼 ${escHtml(img.titulo)}
+      <button type="button" style="background:none;border:none;color:#DC2626;cursor:pointer;font-weight:700" onclick="quitarImagenExistenteBuilder(${idx})">×</button>
+    </span>`).join('')
+}
+
+function quitarImagenExistenteBuilder(idx) {
+  fmImagenesExistentes.splice(idx, 1)
+  renderImagenesExistentesBuilder()
+}
+
+async function cargarPlanItemsFormulario(selectedId = '') {
+  const est = document.getElementById('fm-estacion')?.value
+  const sel = document.getElementById('fm-plan-item')
+  if (!sel) return
+  if (!est) { sel.innerHTML = '<option value="">— Primero elegí estación —</option>'; fmPlanItemsCache = []; return }
+  sel.innerHTML = '<option value="">Cargando ítems del plan...</option>'
+  try {
+    const anio = new Date().getFullYear()
+    const items = await apiFetch(`/plan?estacion=${encodeURIComponent(est)}&anio=${anio}`)
+    fmPlanItemsCache = items || []
+    if (!fmPlanItemsCache.length) {
+      sel.innerHTML = '<option value="">— Sin ítems cargados en el plan —</option>'
+      return
+    }
+    sel.innerHTML = '<option value="">— Opcional: elegí equipo del plan —</option>' +
+      fmPlanItemsCache.map(it => `<option value="${it._id}"${String(it._id) === String(selectedId) ? ' selected' : ''}>${escHtml(it.equipo)} (${it.unidades?.length || 0} unid · ${it.periodicidad})</option>`).join('')
+  } catch {
+    sel.innerHTML = '<option value="">— Error al cargar plan —</option>'
+  }
+}
+
+function importarDesdePlanFormulario() {
+  const pid = document.getElementById('fm-plan-item')?.value
+  const item = fmPlanItemsCache.find(i => String(i._id) === String(pid))
+  if (!item) { showNotification('Primero seleccioná un equipo del Plan de Mantenimiento.', 'error'); return }
+  const est = document.getElementById('fm-estacion')?.value || item.estacion
+  const titInput = document.getElementById('fm-titulo')
+  if (!titInput.value.trim()) titInput.value = `${item.equipo} (${est})`
+  const cont = document.getElementById('fm-secciones-container')
+  cont.innerHTML = ''
+  agregarSeccionBuilder('checklist', {
+    titulo:    item.equipo,
+    unidades:  item.unidades?.length ? item.unidades : [`${item.equipo} 01`],
+    elementos: item.tareas?.length ? item.tareas : ['Estado general']
+  })
+  showNotification('Unidades y tareas importadas desde el Plan de Mantenimiento.')
+}
+
+function agregarSeccionBuilder(tipo = 'checklist', data = null) {
+  const cont = document.getElementById('fm-secciones-container')
+  const card = document.createElement('div')
+  card.className = 'fm-sec-item'
+  card.dataset.tipo = tipo
+  card.style.cssText = 'border:1px solid #CBD5E1;border-radius:10px;padding:12px;background:#F8FAFC;display:flex;flex-direction:column;gap:8px'
+
+  const tituloVal = data?.titulo || ''
+  if (tipo === 'checklist') {
+    const unidadesVal  = (data?.unidades  || []).join('\n')
+    const elementosVal = (data?.elementos || []).join('\n')
+    card.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <strong style="font-size:12.5px;color:var(--primary-color)">☑ Sección Checklist (Unidades × Elementos)</strong>
+        <button type="button" class="btn-secondary btn-sm" style="color:var(--danger-color)" onclick="this.closest('.fm-sec-item').remove()">Quitar</button>
+      </div>
+      <input type="text" class="fm-sec-titulo" placeholder="Título de sección (ej: Cabinas de peaje o Elementos de vía)" value="${escHtml(tituloVal)}" required>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div>
+          <label style="font-size:11.5px;font-weight:600;display:block;margin-bottom:4px">Unidades (una por línea)</label>
+          <textarea class="fm-sec-unidades" rows="4" placeholder="Cabina de peaje 01&#10;Cabina de peaje 02&#10;Cabina de peaje 03" style="width:100%;font-size:12.5px">${escHtml(unidadesVal)}</textarea>
+        </div>
+        <div>
+          <label style="font-size:11.5px;font-weight:600;display:block;margin-bottom:4px">Elementos a verificar (uno por línea)</label>
+          <textarea class="fm-sec-elementos" rows="4" placeholder="Puertas&#10;Ventanas&#10;Luminarias&#10;Limpieza" style="width:100%;font-size:12.5px">${escHtml(elementosVal)}</textarea>
+        </div>
+      </div>`
+  } else {
+    const preguntasVal = (data?.preguntas || []).join('\n')
+    card.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <strong style="font-size:12.5px;color:#0F766E">◉ Sección Matriz Sí / No</strong>
+        <button type="button" class="btn-secondary btn-sm" style="color:var(--danger-color)" onclick="this.closest('.fm-sec-item').remove()">Quitar</button>
+      </div>
+      <input type="text" class="fm-sec-titulo" placeholder="Título de sección (ej: Luz de marquesina - Apoyo imagen 2)" value="${escHtml(tituloVal)}" required>
+      <div>
+        <label style="font-size:11.5px;font-weight:600;display:block;margin-bottom:4px">Ítems / Preguntas Sí-No (una por línea)</label>
+        <textarea class="fm-sec-preguntas" rows="4" placeholder="Luz 1&#10;Luz 2&#10;Luz 3" style="width:100%;font-size:12.5px">${escHtml(preguntasVal)}</textarea>
+      </div>`
+  }
+  cont.appendChild(card)
+}
+
+document.getElementById('form-builder')?.addEventListener('submit', async e => {
+  e.preventDefault()
+  const id       = document.getElementById('fm-id').value
+  const estacion = document.getElementById('fm-estacion').value
+  const titulo   = document.getElementById('fm-titulo').value.trim()
+  const btn      = document.getElementById('fm-btn-guardar')
+
+  const splitLines = str => (str || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean)
+  const secciones = Array.from(document.querySelectorAll('#fm-secciones-container .fm-sec-item')).map(el => {
+    const tipo   = el.dataset.tipo
+    const secTit = el.querySelector('.fm-sec-titulo')?.value.trim() || titulo
+    if (tipo === 'checklist') {
+      return {
+        titulo:    secTit,
+        tipo:      'checklist',
+        unidades:  splitLines(el.querySelector('.fm-sec-unidades')?.value),
+        elementos: splitLines(el.querySelector('.fm-sec-elementos')?.value)
+      }
+    }
+    return {
+      titulo:    secTit,
+      tipo:      'sino',
+      preguntas: splitLines(el.querySelector('.fm-sec-preguntas')?.value)
+    }
+  }).filter(s => (s.tipo === 'checklist' ? (s.unidades.length && s.elementos.length) : s.preguntas.length))
+
+  if (!secciones.length) {
+    showNotification('Agregá al menos una sección con unidades/elementos o preguntas.', 'error')
+    return
+  }
+
+  const permitirElegirEstacion = document.getElementById('fm-elegir-peaje').checked
+  const datos = {
+    titulo,
+    codigoRegistro:         document.getElementById('fm-codigo').value.trim(),
+    descripcion:            document.getElementById('fm-desc').value.trim(),
+    estacion,
+    permitirElegirEstacion,
+    opcionesEstacion:       permitirElegirEstacion ? ['Samborombón','Maipú','La Huella','Madariaga','Mar Chiquita','Berazategui','Bernal','Dock Sud','Hudson','Quilmes'] : [],
+    planItemId:             document.getElementById('fm-plan-item').value || null,
+    secciones,
+    mantenerImagenesIds:    fmImagenesExistentes.map(i => i._id)
+  }
+
+  const fd = new FormData()
+  fd.append('datos', JSON.stringify(datos))
+  const files = document.getElementById('fm-imagenes')?.files || []
+  for (const f of files) fd.append('imagenesApoyo', f)
+
+  try {
+    if (btn) { btn.disabled = true; btn.textContent = 'Guardando...' }
+    const headers = {}
+    const t = getToken()
+    if (t) headers['Authorization'] = `Bearer ${t}`
+    const url    = id ? `${API_URL}/formularios/${id}` : `${API_URL}/formularios`
+    const method = id ? 'PUT' : 'POST'
+    const res    = await fetch(url, { method, headers, body: fd })
+    const out    = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(out.error || `Error ${res.status}`)
+
+    showNotification(id ? 'Formulario actualizado.' : 'Formulario creado. ¡Ya podés copiar el link!')
+    cerrarModalFormulario()
+    loadFormularios()
+  } catch (err) {
+    showNotification('Error: ' + err.message, 'error')
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Guardar Formulario' }
+  }
+})
+
+async function eliminarFormulario(id) {
+  const f = formulariosCache[id]
+  if (!confirm(`¿Eliminar el formulario "${f?.titulo || ''}"? El link dejará de funcionar.`)) return
+  try {
+    await apiFetch(`/formularios/${id}`, { method: 'DELETE' })
+    showNotification('Formulario eliminado.')
+    loadFormularios()
+  } catch (err) { showNotification('Error: ' + err.message, 'error') }
+}
+
 // ─── Init ─────────────────────────────────────────────────────────────────────
-;(function init() {
+;(async function init() {
   const token   = localStorage.getItem('sgi_token')
   const usuario = localStorage.getItem('sgi_usuario')
   if (token && usuario) {
-    try { usuarioActual = JSON.parse(usuario); iniciarDashboard() }
-    catch { mostrarLogin() }
+    try {
+      usuarioActual = JSON.parse(usuario)
+      // Refrescar permisos/sectores actuales desde el servidor
+      const fresh = await apiFetch('/auth/me').catch(() => null)
+      if (fresh && fresh._id) {
+        usuarioActual = fresh
+        localStorage.setItem('sgi_usuario', JSON.stringify(fresh))
+      }
+      if (getToken()) iniciarDashboard()
+    } catch {
+      mostrarLogin()
+    }
   } else {
     mostrarLogin()
   }

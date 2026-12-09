@@ -62,11 +62,18 @@ router.post('/analizar', authMW, upload.array('archivos', 10), async (req, res) 
       .map(e => e.codigo)
       .filter(Boolean)
 
-    const desviosCierrePosible = codigosOk.length
-      ? await Desvio.find({ codigoEquipo: { $in: codigosOk }, estado: 'Pendiente' })
-          .select('_id codigoEquipo descripcionEquipo observacionFalla descripcionDesvio createdAt')
-          .lean()
-      : []
+    let desviosCierrePosible = []
+    if (codigosOk.length) {
+      const filtroDesvio = { codigoEquipo: { $in: codigosOk }, estado: 'Pendiente' }
+      if (req.usuario.rol !== 'admin' && !(req.usuario.estaciones || []).includes('Todas')) {
+        const allowed = req.usuario.estaciones || []
+        const inspIds = await Inspeccion.find({ estacion: { $in: allowed } }).select('_id').lean()
+        filtroDesvio.idInspeccionOrigen = { $in: inspIds.map(i => i._id) }
+      }
+      desviosCierrePosible = await Desvio.find(filtroDesvio)
+        .select('_id codigoEquipo descripcionEquipo observacionFalla descripcionDesvio createdAt')
+        .lean()
+    }
 
     res.json({ analisis, desviosCierrePosible })
   } catch (e) {
@@ -138,10 +145,18 @@ router.post('/', authMW, upload.fields([{ name: 'archivos', maxCount: 10 }, { na
   const evArchivo  = archivoEv || archivoIA
   const evidencias = archivosIA.map(f => ({ nombre: fixNombre(f.originalname), mimeType: f.mimetype, data: f.buffer }))
 
+  const estFinal = estacion || analisis.estacion || 'No especificada'
+  if (req.usuario.rol !== 'admin' && !(req.usuario.estaciones || []).includes('Todas')) {
+    const allowed = req.usuario.estaciones || []
+    if (!allowed.includes(estFinal)) {
+      return res.status(403).json({ error: 'No tenés permiso para cargar verificaciones en este sector.' })
+    }
+  }
+
   try {
     // 1. Guardar inspección
     const insp = new Inspeccion({
-      estacion:              estacion || analisis.estacion || 'No especificada',
+      estacion:              estFinal,
       planItemId:            planItemId || null,
       operador:              analisis.operador  || null,
       fecha:                 analisis.fecha ? parseDate(analisis.fecha) : new Date(),
@@ -213,6 +228,12 @@ router.post('/manual', authMW, upload.single('evidencia'), async (req, res) => {
   try {
     const item = await ItemPlan.findById(itemPlanId).lean()
     if (!item) return res.status(404).json({ error: 'Item del plan no encontrado' })
+    if (req.usuario.rol !== 'admin' && !(req.usuario.estaciones || []).includes('Todas')) {
+      const allowed = req.usuario.estaciones || []
+      if (!allowed.includes(item.estacion)) {
+        return res.status(403).json({ error: 'No tenés permiso para verificar equipos de este sector.' })
+      }
+    }
 
     const codigosConFalla = new Set(desviosNuevos.map(d => d.codigoEquipo).filter(Boolean))
     const unidadesAVerificar = unidades.length
@@ -299,10 +320,17 @@ router.get('/kpis', authMW, async (req, res) => {
       filtroInsp.estacion = estacion;
     }
 
+    // Filtro de pendientes respetando estación / sector del usuario
+    const filtroPendientes = { estado: 'Pendiente' }
+    if (filtroInsp.estacion) {
+      const inspEstIds = await Inspeccion.find({ estacion: filtroInsp.estacion }).select('_id').lean()
+      filtroPendientes.idInspeccionOrigen = { $in: inspEstIds.map(i => i._id) }
+    }
+
     const [totalMes, conFallasMes, pendientes, inspeccionesMes] = await Promise.all([
       Inspeccion.countDocuments(filtroInsp),
       Inspeccion.countDocuments({ ...filtroInsp, tieneFallas: true }),
-      Desvio.countDocuments({ estado: 'Pendiente' }),
+      Desvio.countDocuments(filtroPendientes),
       Inspeccion.find(filtroInsp).select('equipos desviosGenerados').lean()
     ])
 
@@ -381,7 +409,7 @@ router.get('/kpis', authMW, async (req, res) => {
       return Math.max(1, Math.ceil(totalPeriodos))
     }
 
-    const inspAnterioresFiltro = { fecha: { $lt: desde }, ...(estacion ? { estacion } : {}) }
+    const inspAnterioresFiltro = { fecha: { $lt: desde }, ...(filtroInsp.estacion ? { estacion: filtroInsp.estacion } : {}) }
     const inspAntIds = await Inspeccion.find(inspAnterioresFiltro).select('_id').lean()
 
     let periodosHeredados        = 0
@@ -431,6 +459,11 @@ router.get('/:id', authMW, async (req, res) => {
       .select('-evidenciaData -evidencias.data')
       .populate('desviosGenerados', 'estado codigoEquipo')
     if (!insp) return res.status(404).json({ error: 'Inspección no encontrada' })
+    if (req.usuario.rol !== 'admin' && !(req.usuario.estaciones || []).includes('Todas')) {
+      if (!(req.usuario.estaciones || []).includes(insp.estacion)) {
+        return res.status(403).json({ error: 'Sin permiso para ver esta inspección' })
+      }
+    }
     res.json(insp)
   } catch (e) {
     res.status(500).json({ error: e.message })
@@ -506,8 +539,13 @@ router.delete('/:id', authMW, async (req, res) => {
 router.get('/:id/evidencia', authMW, async (req, res) => {
   try {
     const insp = await Inspeccion.findById(req.params.id)
-      .select('evidenciaData evidenciaMimeType evidenciaNombre evidencias')
+      .select('estacion evidenciaData evidenciaMimeType evidenciaNombre evidencias')
     if (!insp) return res.status(404).json({ error: 'Inspección no encontrada' })
+    if (req.usuario.rol !== 'admin' && !(req.usuario.estaciones || []).includes('Todas')) {
+      if (!(req.usuario.estaciones || []).includes(insp.estacion)) {
+        return res.status(403).json({ error: 'Sin permiso para ver esta evidencia' })
+      }
+    }
 
     const idx = parseInt(req.query.idx) || 0
     // Si hay array de evidencias y se pide un índice válido, servir desde ahí

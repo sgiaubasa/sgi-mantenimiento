@@ -57,6 +57,10 @@
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 9.36l-7.1 7.1a1 1 0 0 1-1.41-1.41l7.1-7.1a6 6 0 0 1 9.36-7.94l-3.77 3.77z"></path></svg>
                     Plan Mantenimiento
                 </a>
+                <a href="#" class="nav-item" data-target="view-formularios">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                    Formularios
+                </a>
                 <a href="#" class="nav-item" data-target="view-repositorio">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="15" y2="17"/></svg>
                     <span>Repositorio</span>
@@ -121,6 +125,8 @@
                         <option value="Maipú">Maipú</option>
                         <option value="Mar Chiquita">Mar Chiquita</option>
                         <option value="Madariaga">Madariaga</option>
+                                    <option value="Operaciones">Operaciones</option>
+                                    <option value="SVIA">SVIA</option>
                     </select>
                     <select id="resumen-mes-desde" onchange="loadResumen()" style="font-size:13px;padding:6px 10px;border-radius:8px;border:1px solid #E0E5F2;background:var(--bg-color)"></select>
                     <span style="font-size:13px;color:var(--text-secondary)">→</span>
@@ -231,6 +237,8 @@
                                             <option value="Maipú">Maipú</option>
                                             <option value="Mar Chiquita">Mar Chiquita</option>
                                             <option value="Madariaga">Madariaga</option>
+                                    <option value="Operaciones">Operaciones</option>
+                                    <option value="SVIA">SVIA</option>
                                         </select>
                                     </div>
                                     <div class="form-group">
@@ -382,6 +390,8 @@
                                         <option value="Maipú">Maipú</option>
                                         <option value="Mar Chiquita">Mar Chiquita</option>
                                         <option value="Madariaga">Madariaga</option>
+                                    <option value="Operaciones">Operaciones</option>
+                                    <option value="SVIA">SVIA</option>
                                     </select>
                                     <button class="btn-secondary btn-sm" onclick="loadCumplimiento()">↺ Actualizar</button>
                                 </div>
@@ -434,7 +444,24 @@
                     <div class="chart-card full-width">
                         <div class="desvios-list-header">
                             <h3 class="chart-title">Bandeja de Desvíos Pendientes</h3>
-                            <button class="btn-secondary btn-sm" onclick="loadDesviosPendientes()">↺ Actualizar</button>
+                            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                                <select id="pend-estacion" style="font-size:13px;padding:6px 10px;border-radius:8px;border:1px solid #E0E5F2;background:var(--bg-color)" onchange="loadDesviosPendientes()">
+                                    <option value="">Todas las estaciones</option>
+                                    <option value="Berazategui">Berazategui</option>
+                                    <option value="Bernal">Bernal</option>
+                                    <option value="Dock Sud">Dock Sud</option>
+                                    <option value="Hudson">Hudson</option>
+                                    <option value="Quilmes">Quilmes</option>
+                                    <option value="Samborombón">Samborombón</option>
+                                    <option value="La Huella">La Huella</option>
+                                    <option value="Maipú">Maipú</option>
+                                    <option value="Mar Chiquita">Mar Chiquita</option>
+                                    <option value="Madariaga">Madariaga</option>
+                                    <option value="Operaciones">Operaciones</option>
+                                    <option value="SVIA">SVIA</option>
+                                </select>
+                                <button class="btn-secondary btn-sm" onclick="loadDesviosPendientes()">↺ Actualizar</button>
+                            </div>
                         </div>
                         <div id="desvios-lista">
                             <p class="empty-state">Cargando desvíos...</p>
@@ -463,6 +490,8 @@
                                     <option value="Maipú">Maipú</option>
                                     <option value="Mar Chiquita">Mar Chiquita</option>
                                     <option value="Madariaga">Madariaga</option>
+                                    <option value="Operaciones">Operaciones</option>
+                                    <option value="SVIA">SVIA</option>
                                 </select>
                                 <select id="hist-estado" style="font-size:13px;padding:6px 10px;border-radius:8px;border:1px solid #E0E5F2;background:var(--bg-color)" onchange="loadHistorialDesvios()">
                                     <option value="">Todos</option>
@@ -509,6 +538,8 @@
                                         <option value="Maipú">Maipú</option>
                                         <option value="Mar Chiquita">Mar Chiquita</option>
                                         <option value="Madariaga">Madariaga</option>
+                                    <option value="Operaciones">Operaciones</option>
+                                    <option value="SVIA">SVIA</option>
                                     </select>
                                 </div>
                                 <!-- Desde -->
@@ -585,6 +616,8 @@
                                     <option value="Maipú">Maipú</option>
                                     <option value="Mar Chiquita">Mar Chiquita</option>
                                     <option value="Madariaga">Madariaga</option>
+                                    <option value="Operaciones">Operaciones</option>
+                                    <option value="SVIA">SVIA</option>
                                 </select>
                                 <select id="dc-anio" class="repo-select" style="min-width:90px" onchange="loadDetalleCumpl()">
                                     <option value="2024">2024</option>
@@ -601,13 +634,50 @@
                 </section>
             </div>
 
+            <!-- ═══ VIEW: FORMULARIOS DIGITALES ══════════════════════════════ -->
+            <div id="view-formularios" class="view-section" style="display:none;">
+                <section class="form-section">
+                    <div class="chart-card full-width">
+                        <div class="desvios-list-header" style="flex-wrap:wrap;gap:10px">
+                            <div>
+                                <h3 class="chart-title">Formularios Digitales de Verificación</h3>
+                                <p class="section-desc" style="margin:4px 0 0">Creá formularios vinculados al Plan de Mantenimiento y compartí el link con los supervisores. Las respuestas se registran como realizadas y las fallas generan desvíos para completar por el Jefe de Estación.</p>
+                            </div>
+                            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                                <select id="form-filtro-estacion" class="repo-select" onchange="loadFormularios()" style="min-width:150px">
+                                    <option value="">Todas las estaciones</option>
+                                    <option value="Berazategui">Berazategui</option>
+                                    <option value="Bernal">Bernal</option>
+                                    <option value="Dock Sud">Dock Sud</option>
+                                    <option value="Hudson">Hudson</option>
+                                    <option value="Quilmes">Quilmes</option>
+                                    <option value="Samborombón">Samborombón</option>
+                                    <option value="La Huella">La Huella</option>
+                                    <option value="Maipú">Maipú</option>
+                                    <option value="Mar Chiquita">Mar Chiquita</option>
+                                    <option value="Madariaga">Madariaga</option>
+                                    <option value="Operaciones">Operaciones</option>
+                                    <option value="SVIA">SVIA</option>
+                                </select>
+                                <button class="btn-secondary btn-sm" onclick="loadFormularios()">↺ Actualizar</button>
+                                <button class="btn-primary btn-sm" onclick="abrirModalFormulario()">+ Nuevo Formulario</button>
+                            </div>
+                        </div>
+                        <div id="formularios-lista" style="margin-top:14px"><p class="empty-state">Cargando...</p></div>
+                    </div>
+                </section>
+            </div>
+
             <!-- ═══ VIEW: USUARIOS (solo admin) ═════════════════════════════ -->
             <div id="view-usuarios" class="view-section" style="display:none;">
                 <section class="form-section">
                     <div class="chart-card full-width">
                         <div class="desvios-list-header">
                             <h3 class="chart-title">Gestión de Usuarios</h3>
-                            <button class="btn-primary btn-sm" onclick="abrirModalUsuario()">+ Nuevo Usuario</button>
+                            <div style="display:flex;gap:8px;align-items:center">
+                                <button class="btn-secondary btn-sm" onclick="loadUsuarios()">↺ Actualizar</button>
+                                <button class="btn-primary btn-sm" onclick="abrirModalUsuario()">+ Nuevo Usuario</button>
+                            </div>
                         </div>
                         <div id="usuarios-lista"><p class="empty-state">Cargando...</p></div>
                     </div>
@@ -654,7 +724,7 @@
                         </div>
                     </div>
                     <div class="form-group">
-                        <label>Estaciones asignadas (dejar vacío = todas)</label>
+                        <label>Sectores / Estaciones asignadas (para Admin dejar vacío = todas)</label>
                         <div class="estaciones-check-grid" id="estaciones-check">
                             <label class="check-item"><input type="checkbox" value="Berazategui"> Berazategui</label>
                             <label class="check-item"><input type="checkbox" value="Bernal"> Bernal</label>
@@ -666,7 +736,14 @@
                             <label class="check-item"><input type="checkbox" value="Maipú"> Maipú</label>
                             <label class="check-item"><input type="checkbox" value="Mar Chiquita"> Mar Chiquita</label>
                             <label class="check-item"><input type="checkbox" value="Madariaga"> Madariaga</label>
+                            <label class="check-item"><input type="checkbox" value="Operaciones"> Operaciones</label>
+                            <label class="check-item"><input type="checkbox" value="SVIA"> SVIA</label>
                         </div>
+                    </div>
+                    <div class="form-group" id="u-activo-group" style="display:none">
+                        <label class="check-item" style="display:inline-flex;align-items:center;gap:8px;cursor:pointer">
+                            <input type="checkbox" id="u-activo" checked> Usuario activo
+                        </label>
                     </div>
                     <div class="form-actions modal-actions">
                         <button type="button" class="btn-secondary" onclick="cerrarModalUsuario()">Cancelar</button>
@@ -702,6 +779,8 @@
                                 <option value="Maipú">Maipú</option>
                                 <option value="Mar Chiquita">Mar Chiquita</option>
                                 <option value="Madariaga">Madariaga</option>
+                                    <option value="Operaciones">Operaciones</option>
+                                    <option value="SVIA">SVIA</option>
                             </select>
                         </div>
                         <div class="form-group">
@@ -993,6 +1072,8 @@
                             <option value="Maipú">Maipú</option>
                             <option value="Mar Chiquita">Mar Chiquita</option>
                             <option value="Madariaga">Madariaga</option>
+                                    <option value="Operaciones">Operaciones</option>
+                                    <option value="SVIA">SVIA</option>
                         </select>
                     </div>
                     <div class="form-group">
@@ -1145,6 +1226,134 @@
         </div>
     </div>
 
-    <script src="app.js"></script>
+    <!-- ═══ MODAL: Crear / Editar Formulario Digital ════════════════════════ -->
+    <div id="modal-formulario" class="modal-overlay" style="display:none">
+        <div class="modal-card" style="max-width:760px;width:95%;max-height:92vh;overflow-y:auto">
+            <div class="modal-header">
+                <div class="modal-icon" style="background:var(--primary-light)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="var(--primary-color)" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                </div>
+                <h2 id="modal-formulario-titulo">Nuevo Formulario Digital</h2>
+            </div>
+            <div class="modal-body">
+                <form id="form-builder" class="custom-form" style="display:flex;flex-direction:column;gap:14px">
+                    <input type="hidden" id="fm-id">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Estación / Sector *</label>
+                            <select id="fm-estacion" required onchange="cargarPlanItemsFormulario()">
+                                <option value="">— Seleccioná —</option>
+                                <option value="Berazategui">Berazategui</option>
+                                <option value="Bernal">Bernal</option>
+                                <option value="Dock Sud">Dock Sud</option>
+                                <option value="Hudson">Hudson</option>
+                                <option value="Quilmes">Quilmes</option>
+                                <option value="Samborombón">Samborombón</option>
+                                <option value="La Huella">La Huella</option>
+                                <option value="Maipú">Maipú</option>
+                                <option value="Mar Chiquita">Mar Chiquita</option>
+                                <option value="Madariaga">Madariaga</option>
+                                <option value="Operaciones">Operaciones</option>
+                                <option value="SVIA">SVIA</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Vincular al Plan de Mantenimiento</label>
+                            <select id="fm-plan-item">
+                                <option value="">— Primero elegí estación —</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                        <button type="button" class="btn-secondary btn-sm" onclick="importarDesdePlanFormulario()">⚡ Cargar unidades y tareas del Plan</button>
+                        <small style="color:var(--text-secondary)">Trae automáticamente las unidades y tareas del equipo seleccionado para armar el checklist.</small>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Título del formulario *</label>
+                            <input type="text" id="fm-titulo" required placeholder="Ej: Cabinas de peaje (Peaje La Huella)">
+                        </div>
+                        <div class="form-group">
+                            <label>Código de registro <small style="font-weight:400;color:var(--text-secondary)">(opcional)</small></label>
+                            <input type="text" id="fm-codigo" placeholder="Ej: Registro genérico digital PAU/05-A11.2 Rev 00">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Instrucciones para el supervisor</label>
+                        <textarea id="fm-desc" rows="2" placeholder="Marcá los elementos que se encuentren funcionando correctamente. En caso de que se detecte una falla, indicá la observación correspondiente."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="check-item" style="display:inline-flex;align-items:center;gap:8px;cursor:pointer">
+                            <input type="checkbox" id="fm-elegir-peaje"> Permitir que el supervisor elija el peaje al completar (ej: auditorías SVIA multipunto)
+                        </label>
+                    </div>
+
+                    <!-- Secciones del formulario -->
+                    <div style="border-top:1px solid #E0E5F2;padding-top:12px">
+                        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+                            <label style="font-weight:700;font-size:13.5px">Secciones de verificación *</label>
+                            <div style="display:flex;gap:6px;flex-wrap:wrap">
+                                <button type="button" class="btn-secondary btn-sm" onclick="agregarSeccionBuilder('checklist')">+ Checklist (Unidades × Elementos)</button>
+                                <button type="button" class="btn-secondary btn-sm" onclick="agregarSeccionBuilder('sino')">+ Matriz Sí / No</button>
+                            </div>
+                        </div>
+                        <div id="fm-secciones-container" style="display:flex;flex-direction:column;gap:12px"></div>
+                    </div>
+
+                    <!-- Imágenes de apoyo / Planos -->
+                    <div style="border-top:1px solid #E0E5F2;padding-top:12px">
+                        <label style="font-weight:700;font-size:13.5px;display:block;margin-bottom:6px">Imágenes de apoyo / Planos <small style="font-weight:400;color:var(--text-secondary)">(opcional — ej: planos de iluminarias)</small></label>
+                        <div id="fm-imagenes-existentes" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px"></div>
+                        <input type="file" id="fm-imagenes" multiple accept="image/*">
+                    </div>
+
+                    <div class="form-actions modal-actions" style="margin-top:8px">
+                        <button type="button" class="btn-secondary" onclick="cerrarModalFormulario()">Cancelar</button>
+                        <button type="submit" class="btn-primary" id="fm-btn-guardar">Guardar Formulario</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ MODAL: Completar Desvío (Jefe de Estación) ══════════════════════ -->
+    <div id="modal-completar-desvio" class="modal-overlay" style="display:none">
+        <div class="modal-card" style="max-width:560px;width:95%">
+            <div class="modal-header">
+                <div class="modal-icon" style="background:#FEF3C7">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                </div>
+                <h2>Completar Gestión del Desvío</h2>
+            </div>
+            <div class="modal-body">
+                <div id="cd-info" style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:10px;padding:12px;margin-bottom:14px;font-size:13px"></div>
+                <form id="form-completar-desvio" class="custom-form">
+                    <input type="hidden" id="cd-id">
+                    <div class="form-group">
+                        <label>Descripción del desvío *</label>
+                        <textarea id="cd-descripcion" rows="2" required placeholder="Describí el desvío detectado..."></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>Acción a implementar *</label>
+                        <textarea id="cd-accion" rows="2" required placeholder="Indicá la acción correctiva a realizar..."></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>Fecha estimada de ejecución *</label>
+                        <input type="date" id="cd-fecha" required>
+                    </div>
+                    <div class="form-actions modal-actions">
+                        <button type="button" class="btn-secondary" onclick="cerrarModalCompletarDesvio()">Cancelar</button>
+                        <button type="submit" class="btn-primary" id="cd-btn-guardar">Guardar Gestión</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js?v=3"></script>
 </body>
 </html>

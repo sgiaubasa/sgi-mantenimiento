@@ -7,10 +7,16 @@ const desvioSchema = new Schema({
   descripcionEquipo:      String,
   observacionFalla:       String,  // detectado por IA
 
-  // Datos cargados por el usuario al momento del desvío
-  descripcionDesvio:      { type: String, required: true },
-  accionImplementar:      { type: String, required: true },
-  fechaEstimadaEjecucion: { type: Date, required: true },
+  // Datos cargados por el usuario al momento del desvío (o por el Jefe de Estación si vino de formulario)
+  descripcionDesvio:      { type: String, default: '' },
+  accionImplementar:      { type: String, default: '' },
+  fechaEstimadaEjecucion: { type: Date, default: null },
+
+  // Trazabilidad cuando el desvío nace de un formulario digital
+  origenFormulario:       { type: Boolean, default: false },
+  requiereCompletar:      { type: Boolean, default: false },
+  reportadoPor:           { type: String, default: null },
+  reportadoEmail:         { type: String, default: null },
 
   // Ciclo de vida
   estado:                 { type: String, enum: ['Pendiente', 'Cerrado'], default: 'Pendiente' },

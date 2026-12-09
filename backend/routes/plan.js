@@ -69,7 +69,7 @@ router.get('/cumplimiento', authMW, async (req, res) => {
     // Lookup de TODOS los ítems (incluyendo eliminados/inactivos) para manejar
     // planItemIds huérfanos: si una inspección apunta a un ítem que fue eliminado,
     // igual la contamos mediante su prefix.
-    const todosItems = await ItemPlan.find(estacion ? { estacion } : {}).select('_id codigoPrefix').lean()
+    const todosItems = await ItemPlan.find(filtro.estacion ? { estacion: filtro.estacion } : {}).select('_id codigoPrefix').lean()
     const planItemPrefixLookup = {}
     for (const v of todosItems) planItemPrefixLookup[v._id.toString()] = (v.codigoPrefix || '').toUpperCase()
     const activeIds = new Set(items.map(i => i._id.toString()))
@@ -78,7 +78,7 @@ router.get('/cumplimiento', authMW, async (req, res) => {
     const desde      = new Date(anio, 0, 1)
     const hasta      = new Date(anio + 1, 0, 1)
     const filtroInsp = { fecha: { $gte: desde, $lt: hasta } }
-    if (estacion) filtroInsp.estacion = estacion
+    if (filtro.estacion) filtroInsp.estacion = filtro.estacion
     const inspecciones = await Inspeccion.find(filtroInsp)
       .select('equipos tareasVerificadas fecha planItemId')
       .lean()
@@ -241,13 +241,13 @@ router.get('/cumplimiento/detalle', authMW, async (req, res) => {
     const desde      = new Date(anio, 0, 1)
     const hasta      = new Date(anio + 1, 0, 1)
     const filtroInsp = { fecha: { $gte: desde, $lt: hasta } }
-    if (estacion) filtroInsp.estacion = estacion
+    if (filtro.estacion) filtroInsp.estacion = filtro.estacion
     const inspecciones = await Inspeccion.find(filtroInsp)
       .select('equipos tareasVerificadas fecha planItemId')
       .lean()
 
     // Lookup de TODOS los ítems para manejar planItemIds huérfanos (igual que /cumplimiento)
-    const todosItemsDet = await ItemPlan.find(estacion ? { estacion } : {}).select('_id codigoPrefix').lean()
+    const todosItemsDet = await ItemPlan.find(filtro.estacion ? { estacion: filtro.estacion } : {}).select('_id codigoPrefix').lean()
     const planItemPrefixLookupDet = {}
     for (const v of todosItemsDet) planItemPrefixLookupDet[v._id.toString()] = (v.codigoPrefix || '').toUpperCase()
     const activeIdsDet = new Set(items.map(i => i._id.toString()))

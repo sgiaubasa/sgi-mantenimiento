@@ -39,6 +39,7 @@ app.use('/api/usuarios',     require('./routes/usuarios'))
 app.use('/api/inspecciones', require('./routes/inspecciones'))
 app.use('/api/desvios',      require('./routes/desvios'))
 app.use('/api/plan',         require('./routes/plan'))
+app.use('/api/formularios',  require('./routes/formularios'))
 
 // Sirve el frontend (un nivel arriba de /backend)
 const frontendPath = path.join(__dirname, '..')

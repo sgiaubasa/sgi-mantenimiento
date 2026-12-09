@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Formulario de Verificación — AUBASA SGI</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #4318FF;
+      --primary-light: #EEF2FF;
+      --bg: #F4F7FE;
+      --surface: #FFFFFF;
+      --text: #1B2559;
+      --muted: #64748B;
+      --border: #E0E5F2;
+      --success: #16A34A;
+      --danger: #DC2626;
+      --warning: #D97706;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px 12px 48px;
+    }
+    .container { max-width: 780px; margin: 0 auto; }
+    .header-card {
+      background: var(--surface);
+      border-radius: 16px;
+      border-top: 6px solid var(--primary);
+      padding: 24px;
+      box-shadow: 0 4px 20px rgba(27, 37, 89, 0.06);
+      margin-bottom: 16px;
+    }
+    .brand-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; color: var(--primary); }
+    .brand-icon { width: 32px; height: 32px; border-radius: 9px; background: var(--primary); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+    .estacion-badge { background: var(--primary-light); color: var(--primary); font-weight: 600; font-size: 12px; padding: 4px 10px; border-radius: 999px; }
+    h1 { font-size: 22px; font-weight: 700; margin-bottom: 4px; }
+    .codigo-reg { font-size: 12px; color: var(--muted); font-style: italic; margin-bottom: 8px; }
+    .desc { font-size: 13.5px; color: var(--muted); line-height: 1.5; }
+
+    .card {
+      background: var(--surface);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 2px 12px rgba(27, 37, 89, 0.05);
+      margin-bottom: 16px;
+      border: 1px solid var(--border);
+    }
+    .card-title { font-size: 15px; font-weight: 700; margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+    .field label { display: block; font-size: 12.5px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+    .field label .req { color: var(--danger); }
+    .field input[type="text"],
+    .field input[type="email"],
+    .field input[type="date"],
+    .field textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 14px;
+      color: var(--text);
+      background: #FAFBFF;
+    }
+    .field input:focus, .field textarea:focus { outline: none; border-color: var(--primary); background: #fff; }
+
+    .radio-grid { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+    .radio-pill { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; font-size: 13.5px; background: #FAFBFF; }
+    .radio-pill input { accent-color: var(--primary); }
+
+    .img-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .img-card { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; cursor: pointer; background: #FAFBFF; }
+    .img-card img { width: 100%; height: 180px; object-fit: contain; background: #fff; display: block; }
+    .img-card p { font-size: 12px; font-weight: 600; padding: 8px 10px; color: var(--text); border-top: 1px solid var(--border); }
+
+    .btn-mini {
+      background: var(--primary-light);
+      color: var(--primary);
+      border: none;
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-mini:hover { background: #E0E7FF; }
+
+    .unit-box {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 12px;
+      background: #FAFBFF;
+      transition: border-color .15s;
+    }
+    .unit-box.has-falla { border-color: #FCA5A5; background: #FFF7F7; }
+    .unit-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; gap: 8px; }
+    .unit-name { font-weight: 700; font-size: 14px; }
+    .checks-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+    .check-label {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 13px; padding: 7px 10px;
+      border-radius: 8px; background: #fff; border: 1px solid var(--border);
+      cursor: pointer; user-select: none;
+    }
+    .check-label input { width: 16px; height: 16px; accent-color: var(--primary); cursor: pointer; }
+    .unit-obs { margin-top: 10px; }
+    .unit-obs input { width: 100%; padding: 8px 10px; border: 1px solid #FCA5A5; border-radius: 8px; font-size: 12.5px; background: #fff; font-family: inherit; }
+
+    .sino-table { width: 100%; border-collapse: collapse; }
+    .sino-table th { text-align: left; font-size: 12px; color: var(--muted); padding: 8px 6px; border-bottom: 1px solid var(--border); }
+    .sino-table th.center, .sino-table td.center { text-align: center; width: 64px; }
+    .sino-table td { padding: 10px 6px; border-bottom: 1px solid #F1F5F9; font-size: 13.5px; vertical-align: middle; }
+    .sino-table input[type="radio"] { width: 18px; height: 18px; accent-color: var(--primary); cursor: pointer; }
+    .sino-obs-row td { padding: 4px 6px 10px; border-bottom: 1px solid #FEE2E2; background: #FFF7F7; }
+    .sino-obs-row input { width: 100%; padding: 7px 10px; border: 1px solid #FCA5A5; border-radius: 8px; font-size: 12.5px; font-family: inherit; }
+
+    .submit-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .btn-submit {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      padding: 13px 28px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(67, 24, 255, 0.25);
+    }
+    .btn-submit:disabled { opacity: 0.6; cursor: not-allowed; }
+    .error-banner { background: #FEF2F2; color: var(--danger); border: 1px solid #FECACA; padding: 12px 14px; border-radius: 10px; font-size: 13.5px; margin-bottom: 14px; display: none; }
+
+    .state-card { text-align: center; padding: 40px 24px; }
+    .state-icon { font-size: 46px; margin-bottom: 12px; }
+    .lightbox { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.85); display: none; align-items: center; justify-content: center; z-index: 9999; padding: 16px; }
+    .lightbox img { max-width: 96vw; max-height: 90vh; border-radius: 10px; background: #fff; }
+  </style>
+</head>
+<body>
+  <div class="container" id="app">
+    <div class="card state-card"><p style="color:var(--muted)">Cargando formulario...</p></div>
+  </div>
+
+  <div class="lightbox" id="lightbox" onclick="this.style.display='none'">
+    <img id="lightbox-img" src="" alt="Imagen ampliada">
+  </div>
+
+  <script>
+    const API_URL = window.location.hostname === 'localhost' ? 'http://localhost:3002/api' : '/api'
+    const params  = new URLSearchParams(window.location.search)
+    const slug    = params.get('id')
+    let formDef   = null
+
+    function esc(s) {
+      return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')
+    }
+
+    function hoyArgentina() {
+      return new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' })
+    }
+
+    function abrirLightbox(src) {
+      document.getElementById('lightbox-img').src = src
+      document.getElementById('lightbox').style.display = 'flex'
+    }
+
+    async function cargarFormulario() {
+      const app = document.getElementById('app')
+      if (!slug) {
+        app.innerHTML = '<div class="card state-card"><div class="state-icon">⚠</div><h2>Link de formulario inválido</h2><p style="color:var(--muted);margin-top:8px">Falta el identificador del formulario en la dirección.</p></div>'
+        return
+      }
+      try {
+        const res = await fetch(`${API_URL}/formularios/public/${encodeURIComponent(slug)}`)
+        const data = await res.json()
+        if (!res.ok) throw new Error(data.error || 'No se pudo cargar el formulario')
+        formDef = data
+        document.title = `${data.titulo} — AUBASA`
+        renderFormulario(data)
+      } catch (err) {
+        app.innerHTML = `<div class="card state-card"><div class="state-icon">⚠</div><h2>Formulario no disponible</h2><p style="color:var(--muted);margin-top:8px">${esc(err.message)}</p></div>`
+      }
+    }
+
+    function renderFormulario(f) {
+      const app = document.getElementById('app')
+      const imgsHtml = (f.imagenesApoyo || []).length ? `
+        <div class="card">
+          <div class="card-title"><span>Imágenes de apoyo / Planos</span><small style="color:var(--muted);font-weight:400">Tocá una imagen para ampliar</small></div>
+          <div class="img-grid">
+            ${f.imagenesApoyo.map(img => {
+              const url = `${API_URL}/formularios/public/${encodeURIComponent(f.slug)}/imagen/${img._id}`
+              return `<div class="img-card" onclick="abrirLightbox('${url}')"><img src="${url}" alt="${esc(img.titulo)}"><p>${esc(img.titulo)}</p></div>`
+            }).join('')}
+          </div>
+        </div>` : ''
+
+      const peajeSelectHtml = f.permitirElegirEstacion && f.opcionesEstacion?.length ? `
+        <div class="field" style="margin-top:14px">
+          <label>Peaje / Sector <span class="req">*</span></label>
+          <div class="radio-grid">
+            ${f.opcionesEstacion.map(op => `
+              <label class="radio-pill"><input type="radio" name="estacionElegida" value="${esc(op)}" required> ${esc(op)}</label>
+            `).join('')}
+          </div>
+        </div>` : ''
+
+      const seccionesHtml = (f.secciones || []).map((sec, sIdx) => {
+        if (sec.tipo === 'checklist') {
+          const unidades  = sec.unidades  || []
+          const elementos = sec.elementos || []
+          return `
+            <div class="card" data-sec="${sIdx}" data-tipo="checklist">
+              <div class="card-title">
+                <span>${esc(sec.titulo)}</span>
+                <button type="button" class="btn-mini" onclick="marcarSeccionOk(${sIdx})">✓ Marcar todo OK</button>
+              </div>
+              ${unidades.map((u, uIdx) => `
+                <div class="unit-box" id="unit-${sIdx}-${uIdx}">
+                  <div class="unit-head">
+                    <span class="unit-name">${esc(u)}</span>
+                    <button type="button" class="btn-mini" onclick="marcarUnidadOk(${sIdx},${uIdx})">✓ Todo OK</button>
+                  </div>
+                  <div class="checks-grid">
+                    ${elementos.map((el, eIdx) => `
+                      <label class="check-label">
+                        <input type="checkbox" name="chk-${sIdx}-${uIdx}" value="${esc(el)}" onchange="actualizarEstadoUnidad(${sIdx},${uIdx})">
+                        <span>${esc(el)}</span>
+                      </label>
+                    `).join('')}
+                  </div>
+                  <div class="unit-obs">
+                    <input type="text" id="obs-${sIdx}-${uIdx}" placeholder="Observación de falla en ${esc(u)} (opcional)">
+                  </div>
+                </div>
+              `).join('')}
+            </div>`
+        } else {
+          const preguntas = sec.preguntas || []
+          return `
+            <div class="card" data-sec="${sIdx}" data-tipo="sino">
+              <div class="card-title">
+                <span>${esc(sec.titulo)}</span>
+                <button type="button" class="btn-mini" onclick="marcarSeccionSi(${sIdx})">✓ Marcar todo Sí</button>
+              </div>
+              <table class="sino-table">
+                <thead><tr><th>Elemento / Pregunta</th><th class="center">Sí</th><th class="center">No</th></tr></thead>
+                <tbody>
+                  ${preguntas.map((p, pIdx) => `
+                    <tr>
+                      <td>${esc(p)}</td>
+                      <td class="center"><input type="radio" name="sino-${sIdx}-${pIdx}" value="si" required onchange="toggleObsSino(${sIdx},${pIdx},false)"></td>
+                      <td class="center"><input type="radio" name="sino-${sIdx}-${pIdx}" value="no" required onchange="toggleObsSino(${sIdx},${pIdx},true)"></td>
+                    </tr>
+                    <tr class="sino-obs-row" id="sino-obs-row-${sIdx}-${pIdx}" style="display:none">
+                      <td colspan="3"><input type="text" id="sino-obs-${sIdx}-${pIdx}" placeholder="Indicá el detalle de la falla detectada (opcional)..."></td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>`
+        }
+      }).join('')
+
+      app.innerHTML = `
+        <div class="header-card">
+          <div class="brand-row">
+            <div class="brand"><div class="brand-icon">A</div> AUBASA · Mantenimiento</div>
+            <span class="estacion-badge">${esc(f.estacion)}${f.planItem ? ' · ' + esc(f.planItem.equipo) : ''}</span>
+          </div>
+          <h1>${esc(f.titulo)}</h1>
+          ${f.codigoRegistro ? `<p class="codigo-reg">${esc(f.codigoRegistro)}</p>` : ''}
+          <p class="desc">${esc(f.descripcion)}</p>
+        </div>
+
+        <form id="public-form">
+          <div class="card">
+            <div class="card-title">Datos del Responsable</div>
+            <div class="form-grid">
+              <div class="field">
+                <label>Nombre y Apellido <span class="req">*</span></label>
+                <input type="text" id="f-nombre" required placeholder="Ej: Juan Pérez">
+              </div>
+              <div class="field">
+                <label>Correo electrónico <span class="req">*</span></label>
+                <input type="email" id="f-email" required placeholder="nombre@aubasa.com.ar">
+              </div>
+              <div class="field">
+                <label>Fecha <span class="req">*</span></label>
+                <input type="date" id="f-fecha" required value="${hoyArgentina()}">
+              </div>
+            </div>
+            ${peajeSelectHtml}
+          </div>
+
+          ${imgsHtml}
+          ${seccionesHtml}
+
+          <div class="card">
+            <div class="card-title">Observaciones Generales</div>
+            <div class="field">
+              <textarea id="f-obs" rows="3" placeholder="En caso de detectar fallas o novedades relevantes, detallar aquí..."></textarea>
+            </div>
+          </div>
+
+          <div class="error-banner" id="form-error"></div>
+
+          <div class="card submit-bar">
+            <span style="font-size:12.5px;color:var(--muted)">Los elementos sin tildar o marcados como "No" generarán automáticamente un desvío para el Jefe de Estación.</span>
+            <button type="submit" class="btn-submit" id="btn-enviar">Enviar Formulario</button>
+          </div>
+        </form>
+      `
+
+      document.getElementById('public-form').addEventListener('submit', enviarFormulario)
+    }
+
+    function actualizarEstadoUnidad(sIdx, uIdx) {
+      const box = document.getElementById(`unit-${sIdx}-${uIdx}`)
+      const chks = Array.from(document.querySelectorAll(`input[name="chk-${sIdx}-${uIdx}"]`))
+      const todosOk = chks.every(c => c.checked)
+      box.classList.toggle('has-falla', !todosOk)
+    }
+
+    function marcarUnidadOk(sIdx, uIdx) {
+      document.querySelectorAll(`input[name="chk-${sIdx}-${uIdx}"]`).forEach(c => { c.checked = true })
+      actualizarEstadoUnidad(sIdx, uIdx)
+    }
+
+    function marcarSeccionOk(sIdx) {
+      const sec = formDef.secciones[sIdx]
+      ;(sec.unidades || []).forEach((_, uIdx) => marcarUnidadOk(sIdx, uIdx))
+    }
+
+    function marcarSeccionSi(sIdx) {
+      const sec = formDef.secciones[sIdx]
+      ;(sec.preguntas || []).forEach((_, pIdx) => {
+        const r = document.querySelector(`input[name="sino-${sIdx}-${pIdx}"][value="si"]`)
+        if (r) { r.checked = true; toggleObsSino(sIdx, pIdx, false) }
+      })
+    }
+
+    function toggleObsSino(sIdx, pIdx, mostrar) {
+      const row = document.getElementById(`sino-obs-row-${sIdx}-${pIdx}`)
+      if (row) row.style.display = mostrar ? 'table-row' : 'none'
+    }
+
+    async function enviarFormulario(e) {
+      e.preventDefault()
+      const errEl = document.getElementById('form-error')
+      const btn   = document.getElementById('btn-enviar')
+      errEl.style.display = 'none'
+
+      const respuestas = (formDef.secciones || []).map((sec, sIdx) => {
+        if (sec.tipo === 'checklist') {
+          const porUnidad = {}
+          const obsUnidad = {}
+          ;(sec.unidades || []).forEach((u, uIdx) => {
+            porUnidad[u] = Array.from(document.querySelectorAll(`input[name="chk-${sIdx}-${uIdx}"]:checked`)).map(c => c.value)
+            obsUnidad[u] = document.getElementById(`obs-${sIdx}-${uIdx}`)?.value || ''
+          })
+          return { porUnidad, obsUnidad }
+        } else {
+          const porPregunta = {}
+          const obsPregunta = {}
+          ;(sec.preguntas || []).forEach((_, pIdx) => {
+            const sel = document.querySelector(`input[name="sino-${sIdx}-${pIdx}"]:checked`)
+            porPregunta[pIdx] = sel ? sel.value : null
+            obsPregunta[pIdx] = document.getElementById(`sino-obs-${sIdx}-${pIdx}`)?.value || ''
+          })
+          return { porPregunta, obsPregunta }
+        }
+      })
+
+      const estRadio = document.querySelector('input[name="estacionElegida"]:checked')
+      const payload = {
+        nombre:          document.getElementById('f-nombre').value.trim(),
+        email:           document.getElementById('f-email').value.trim(),
+        fecha:           document.getElementById('f-fecha').value,
+        estacionElegida: estRadio ? estRadio.value : null,
+        respuestas,
+        observaciones:   document.getElementById('f-obs').value.trim()
+      }
+
+      btn.disabled = true
+      btn.textContent = 'Enviando...'
+      try {
+        const res  = await fetch(`${API_URL}/formularios/public/${encodeURIComponent(formDef.slug)}/responder`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        })
+        const data = await res.json()
+        if (!res.ok) throw new Error(data.error || 'Error al enviar el formulario')
+
+        document.getElementById('app').innerHTML = `
+          <div class="card state-card">
+            <div class="state-icon" style="color:var(--success)">✓</div>
+            <h2>¡Formulario enviado correctamente!</h2>
+            <p style="color:var(--muted);margin-top:10px;line-height:1.5">
+              La verificación quedó registrada como <strong>Realizada</strong> en el Plan de Mantenimiento (${data.totalEquipos} ítems evaluados).
+            </p>
+            ${data.fallasDetectadas > 0
+              ? `<p style="margin-top:12px;padding:12px;border-radius:10px;background:#FEF3C7;color:#92400E;font-size:13.5px">
+                  ⚠ Se detectaron <strong>${data.fallasDetectadas} falla${data.fallasDetectadas > 1 ? 's' : ''}</strong>. Fueron enviadas automáticamente a la bandeja de <strong>Desvíos Pendientes</strong> para que el Jefe de Estación complete la acción correctiva.
+                 </p>`
+              : `<p style="margin-top:12px;padding:12px;border-radius:10px;background:#DCFCE7;color:#166534;font-size:13.5px">
+                  ✓ Todos los elementos se encuentran funcionando correctamente. Sin desvíos detectados.
+                 </p>`}
+            <button class="btn-submit" style="margin-top:20px" onclick="location.reload()">Cargar otra respuesta</button>
+          </div>`
+      } catch (err) {
+        errEl.textContent = err.message
+        errEl.style.display = 'block'
+        btn.disabled = false
+        btn.textContent = 'Enviar Formulario'
+      }
+    }
+
+    cargarFormulario()
+  </script>
+</body>
+</html>
