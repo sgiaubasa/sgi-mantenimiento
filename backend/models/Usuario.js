@@ -5,7 +5,7 @@ const usuarioSchema = new mongoose.Schema({
   nombre:    { type: String, required: true },
   email:     { type: String, required: true, unique: true, lowercase: true },
   password:  { type: String, required: true },
-  rol:       { type: String, enum: ['admin', 'supervisor', 'operador'], default: 'operador' },
+  rol:       { type: String, enum: ['admin', 'supervisor', 'operador', 'supervisor_vias'], default: 'operador' },
   // Estaciones a las que tiene acceso (vacío = todas, para admin/supervisor)
   estaciones: [{ type: String }],
   activo:    { type: Boolean, default: true }

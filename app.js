@@ -108,17 +108,36 @@ function iniciarDashboard() {
   const nombre    = usuarioActual.nombre || '?'
   const iniciales = nombre.split(' ').map(p => p[0]).join('').toUpperCase().slice(0, 2)
   document.getElementById('user-nombre').textContent = nombre
-  document.getElementById('user-rol').textContent    = { admin: 'Administrador', supervisor: 'Supervisor', operador: 'Operador' }[usuarioActual.rol] || usuarioActual.rol
+  document.getElementById('user-rol').textContent    = {
+    admin: 'Administrador',
+    supervisor: 'Supervisor',
+    supervisor_vias: 'Supervisor de Vías',
+    operador: 'Operador'
+  }[usuarioActual.rol] || usuarioActual.rol
   document.getElementById('user-avatar').textContent = iniciales
 
-  document.querySelectorAll('.admin-only').forEach(el => {
-    el.style.display = usuarioActual.rol === 'admin' ? 'flex' : 'none'
+  const soloVias = usuarioActual.rol === 'supervisor_vias'
+  document.querySelectorAll('.nav-item[data-target]').forEach(el => {
+    const target = el.getAttribute('data-target')
+    if (soloVias) {
+      el.style.display = target === 'view-indisposiciones' ? 'flex' : 'none'
+    } else if (el.classList.contains('admin-only')) {
+      el.style.display = usuarioActual.rol === 'admin' ? 'flex' : 'none'
+    } else {
+      el.style.display = 'flex'
+    }
   })
 
   aplicarFiltroEstaciones()
-  inicializarCharts()
-  loadResumen()
-  loadBadgeIndisposiciones()
+  if (soloVias) {
+    // Abrir directamente la solapa Indisposición de Vías
+    const navInd = document.querySelector('.nav-item[data-target="view-indisposiciones"]')
+    if (navInd) navInd.click()
+  } else {
+    inicializarCharts()
+    loadResumen()
+    loadBadgeIndisposiciones()
+  }
 }
 
 function aplicarFiltroEstaciones() {
@@ -1044,7 +1063,7 @@ async function loadUsuarios() {
     }
     usuariosCache = {}
     usuarios.forEach(u => { usuariosCache[u._id] = u })
-    const roles = { admin: 'Administrador', supervisor: 'Supervisor', operador: 'Operador' }
+    const roles = { admin: 'Administrador', supervisor: 'Supervisor', supervisor_vias: 'Supervisor de Vías', operador: 'Operador' }
     lista.innerHTML = `
       <div style="overflow-x:auto">
       <table class="tabla-usuarios">
