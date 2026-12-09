@@ -118,6 +118,7 @@ function iniciarDashboard() {
   aplicarFiltroEstaciones()
   inicializarCharts()
   loadResumen()
+  loadBadgeIndisposiciones()
 }
 
 function aplicarFiltroEstaciones() {
@@ -129,7 +130,8 @@ function aplicarFiltroEstaciones() {
     '#resumen-estacion', '#plan-estacion', '#estacion-manual',
     '#hist-estacion', '#pend-estacion', '#repo-estacion',
     '#dc-estacion', '#ip-estacion', '#manual-estacion',
-    '#form-filtro-estacion', '#fm-estacion'
+    '#form-filtro-estacion', '#fm-estacion',
+    '#indisp-filtro-estacion', '#ind-estacion'
   ]
 
   selectores.forEach(selector => {
@@ -202,6 +204,11 @@ const viewMeta = {
     title: 'Desvíos Pendientes',
     subtitle: 'Bandeja de gestión y cierre de desvíos abiertos',
     onEnter: () => { loadDesviosPendientes(); initMesesSelect('hist-mes-desde','hist-mes-hasta'); loadHistorialDesvios() }
+  },
+  'view-indisposiciones': {
+    title: 'Indisposición de Vías',
+    subtitle: 'Apertura y cierre en tiempo real · Registro genérico digital PAU/05-A11.2 Rev 00',
+    onEnter: () => { initMesesSelect('indisp-mes-desde','indisp-mes-hasta'); loadIndisposiciones() }
   },
   'view-usuarios': {
     title: 'Gestión de Usuarios',
@@ -2621,6 +2628,292 @@ async function eliminarFormulario(id) {
     showNotification('Formulario eliminado.')
     loadFormularios()
   } catch (err) { showNotification('Error: ' + err.message, 'error') }
+}
+
+// ─── Indisposición de Vías ────────────────────────────────────────────────────
+const VIAS_POR_ESTACION = {
+  'Samborombón':  ['Via 51','Via 52','Via 53','Via 54','Via 55','Via 56','Via 57','Via 58','Via 06','Via 07','Via 08','Via 09','Via 10','Via 11','Via 12','Via 13'],
+  'Maipú':        ['Via 55','Via 56','Via 57','Via 58','Via 59','Via 60','Via 01','Via 02','Via 03','Via 04','Via 05','Via 06'],
+  'Mar Chiquita': ['Via 01','Via 02','Via 53','Via 54'],
+  'Madariaga':    ['Via 51','Via 52','Via 03','Via 04'],
+  'La Huella':    ['Via 51','Via 52','Via 53','Via 54','Via 55','Via 56','Via 06','Via 07','Via 08','Via 09','Via 10','Via 11']
+}
+const VIAS_DEFAULT = ['Via 01','Via 02','Via 03','Via 04','Via 05','Via 06','Via 07','Via 08','Via 09','Via 10']
+let indispCache = {}
+
+function horaActualAR() {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'America/Argentina/Buenos_Aires', hour: '2-digit', minute: '2-digit', hour12: false
+  }).format(new Date())
+  return parts.slice(0, 5)
+}
+
+function formatFechaHoraAR(dateStr) {
+  if (!dateStr) return '—'
+  try {
+    return new Date(dateStr).toLocaleString('es-AR', {
+      timeZone: 'America/Argentina/Buenos_Aires',
+      day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'
+    })
+  } catch { return dateStr }
+}
+
+function formatDuracionMin(min) {
+  if (min === null || min === undefined) return '—'
+  const h = Math.floor(min / 60)
+  const m = min % 60
+  if (h === 0) return `${m} min`
+  return `${h}h ${String(m).padStart(2, '0')}m`
+}
+
+async function loadBadgeIndisposiciones() {
+  try {
+    const r = await apiFetch('/indisposiciones/abiertas/count')
+    const badge = document.getElementById('badge-indisposiciones')
+    if (badge && r) {
+      badge.textContent = r.count
+      badge.style.display = r.count > 0 ? 'inline-flex' : 'none'
+    }
+  } catch (_) {}
+}
+
+async function loadIndisposiciones() {
+  const abLista   = document.getElementById('indisp-abiertas-lista')
+  const histLista = document.getElementById('indisp-historial-lista')
+  if (!abLista || !histLista) return
+  abLista.innerHTML   = '<p class="empty-state">Cargando...</p>'
+  histLista.innerHTML = '<p class="empty-state">Cargando...</p>'
+
+  const estacion = document.getElementById('indisp-filtro-estacion')?.value || ''
+  const estado   = document.getElementById('indisp-filtro-estado')?.value   || ''
+  const desde    = document.getElementById('indisp-mes-desde')?.value       || ''
+  const hasta    = document.getElementById('indisp-mes-hasta')?.value       || ''
+
+  const paramsHist = new URLSearchParams()
+  if (estacion) paramsHist.append('estacion', estacion)
+  if (estado)   paramsHist.append('estado',   estado)
+  if (desde)    paramsHist.append('desde',    desde)
+  if (hasta)    paramsHist.append('hasta',    hasta)
+
+  const paramsAb = new URLSearchParams({ estado: 'Abierta' })
+  if (estacion) paramsAb.append('estacion', estacion)
+
+  try {
+    const [abiertas, historial] = await Promise.all([
+      apiFetch('/indisposiciones?' + paramsAb),
+      apiFetch('/indisposiciones?' + paramsHist)
+    ])
+    if (!abiertas || !historial) return
+
+    indispCache = {}
+    ;[...abiertas, ...historial].forEach(it => { indispCache[it._id] = it })
+
+    // KPIs
+    const cerradas = historial.filter(i => i.estado === 'Cerrada')
+    const totalMin = cerradas.reduce((acc, i) => acc + (i.duracionMinutos || 0), 0)
+    setText('kpi-indisp-abiertas', abiertas.length)
+    setText('kpi-indisp-cerradas', cerradas.length)
+    setText('kpi-indisp-tiempo',   totalMin > 0 ? formatDuracionMin(totalMin) : '0 min')
+    loadBadgeIndisposiciones()
+
+    // 1. Abiertas actualmente
+    if (!abiertas.length) {
+      abLista.innerHTML = '<div class="empty-state-card"><span style="font-size:2rem">✓</span><p>No hay vías indisponibles en este momento.</p></div>'
+    } else {
+      abLista.innerHTML = abiertas.map(it => {
+        const elapsedMin = Math.max(0, Math.round((Date.now() - new Date(it.fechaInicio).getTime()) / 60000))
+        const viasBadges = (it.vias || []).map(v => `<span style="background:#FEE2E2;color:#B91C1C;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:700">${escHtml(v)}</span>`).join(' ')
+        return `
+          <div class="desvio-card" style="border:2px solid #EF4444;background:#FFF7F7">
+            <div class="desvio-card-header">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <strong style="font-size:15px">${escHtml(it.estacion)}</strong>
+                ${viasBadges}
+              </div>
+              <span style="background:#FEE2E2;color:#DC2626;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700">● EN CURSO · ${formatDuracionMin(elapsedMin)}</span>
+            </div>
+            <div class="desvio-card-body">
+              <div class="desvio-dato"><span>Problemática</span><p>${escHtml(it.observacion)}</p></div>
+              <div class="desvio-dato"><span>Inicio</span><p>${formatFechaHoraAR(it.fechaInicio)}</p></div>
+              <div class="desvio-dato"><span>Responsable</span><p>${escHtml(it.nombreApellido)}${it.correo ? ' · ' + escHtml(it.correo) : ''}</p></div>
+            </div>
+            <div class="desvio-card-footer" style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn-primary btn-sm" style="background:#16A34A" onclick="abrirModalCerrarIndisp('${it._id}')">✓ Cerrar Indisposición</button>
+              <button class="btn-secondary btn-sm" onclick="imprimirComprobanteIndisp('${it._id}')">🖨 Comprobante</button>
+            </div>
+          </div>`
+      }).join('')
+    }
+
+    // 2. Historial
+    if (!historial.length) {
+      histLista.innerHTML = '<div class="empty-state-card"><p>No hay registros de indisposición con los filtros seleccionados.</p></div>'
+    } else {
+      histLista.innerHTML = `<div style="overflow-x:auto"><table class="tabla-plan" style="width:100%">
+        <thead><tr>
+          <th>Inicio</th><th>Fin</th><th>Duración</th><th>Estación</th><th>Vías</th>
+          <th>Problemática</th><th>Responsable</th><th style="text-align:center">Estado</th><th></th>
+        </tr></thead>
+        <tbody>${historial.map(it => {
+          const isOpen = it.estado === 'Abierta'
+          const badge = isOpen
+            ? '<span style="background:#FEE2E2;color:#DC2626;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700">Abierta</span>'
+            : '<span style="background:#DCFCE7;color:#16A34A;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700">Cerrada</span>'
+          const dur = isOpen
+            ? formatDuracionMin(Math.max(0, Math.round((Date.now() - new Date(it.fechaInicio).getTime()) / 60000))) + ' (en curso)'
+            : formatDuracionMin(it.duracionMinutos)
+          return `<tr>
+            <td style="white-space:nowrap;font-size:12px">${formatFechaHoraAR(it.fechaInicio)}</td>
+            <td style="white-space:nowrap;font-size:12px">${it.fechaFin ? formatFechaHoraAR(it.fechaFin) : '—'}</td>
+            <td style="white-space:nowrap;font-size:12px;font-weight:600">${dur}</td>
+            <td style="font-size:12px">${escHtml(it.estacion)}</td>
+            <td style="font-size:12px;font-weight:600">${escHtml((it.vias || []).join(', '))}</td>
+            <td style="font-size:12px">${escHtml(it.observacion)}${it.observacionCierre ? `<br><small style="color:var(--success-color)">Cierre: ${escHtml(it.observacionCierre)}</small>` : ''}</td>
+            <td style="font-size:12px">${escHtml(it.nombreApellido)}</td>
+            <td style="text-align:center">${badge}</td>
+            <td style="white-space:nowrap;text-align:center">
+              ${isOpen ? `<button class="btn-secondary btn-sm" style="color:#16A34A;margin-right:4px" onclick="abrirModalCerrarIndisp('${it._id}')">✓ Cerrar</button>` : ''}
+              <button class="btn-icon-sm" onclick="imprimirComprobanteIndisp('${it._id}')" title="Ver / Imprimir registro">🖨</button>
+              ${usuarioActual?.rol === 'admin' ? `<button class="btn-icon-sm" style="color:var(--danger-color)" onclick="eliminarIndisp('${it._id}')" title="Eliminar">✕</button>` : ''}
+            </td>
+          </tr>`
+        }).join('')}</tbody>
+      </table></div>`
+    }
+  } catch (err) {
+    abLista.innerHTML = `<p class="empty-state" style="color:var(--danger-color)">Error: ${escHtml(err.message)}</p>`
+    histLista.innerHTML = ''
+  }
+}
+
+function renderViasCheckIndisp() {
+  const est  = document.getElementById('ind-estacion')?.value || ''
+  const grid = document.getElementById('ind-vias-grid')
+  if (!grid) return
+  if (!est) {
+    grid.innerHTML = '<small style="color:var(--text-secondary)">Elegí primero una estación para ver sus vías.</small>'
+    return
+  }
+  const vias = VIAS_POR_ESTACION[est] || VIAS_DEFAULT
+  grid.innerHTML = vias.map(v => `
+    <label class="check-item"><input type="checkbox" value="${escHtml(v)}"> ${escHtml(v)}</label>
+  `).join('')
+}
+
+function abrirModalNuevaIndisp() {
+  document.getElementById('form-abrir-indisp').reset()
+  document.getElementById('ind-fecha').value       = toLocalISODate(new Date())
+  document.getElementById('ind-hora-inicio').value = horaActualAR()
+  document.getElementById('ind-nombre').value      = usuarioActual?.nombre || ''
+  document.getElementById('ind-correo').value      = usuarioActual?.email  || ''
+  // Si el filtro tiene estación seleccionada (o el usuario tiene 1 sola), pre-seleccionarla
+  const filtroEst = document.getElementById('indisp-filtro-estacion')?.value
+  const estSel    = document.getElementById('ind-estacion')
+  if (filtroEst && estSel) estSel.value = filtroEst
+  renderViasCheckIndisp()
+  document.getElementById('modal-abrir-indisp').style.display = 'flex'
+}
+
+function cerrarModalNuevaIndisp() {
+  document.getElementById('modal-abrir-indisp').style.display = 'none'
+}
+
+document.getElementById('form-abrir-indisp')?.addEventListener('submit', async e => {
+  e.preventDefault()
+  const vias = Array.from(document.querySelectorAll('#ind-vias-grid input:checked')).map(c => c.value)
+  if (!vias.length) { showNotification('Seleccioná al menos una vía afectada.', 'error'); return }
+  const btn = document.getElementById('ind-btn-abrir')
+  const body = {
+    estacion:       document.getElementById('ind-estacion').value,
+    vias,
+    fecha:          document.getElementById('ind-fecha').value,
+    horaInicio:     document.getElementById('ind-hora-inicio').value,
+    nombreApellido: document.getElementById('ind-nombre').value.trim(),
+    correo:         document.getElementById('ind-correo').value.trim(),
+    observacion:    document.getElementById('ind-obs').value.trim()
+  }
+  try {
+    if (btn) { btn.disabled = true; btn.textContent = 'Registrando...' }
+    await apiFetch('/indisposiciones', { method: 'POST', body: JSON.stringify(body) })
+    showNotification('Indisposición de vía abierta.')
+    cerrarModalNuevaIndisp()
+    loadIndisposiciones()
+  } catch (err) {
+    showNotification('Error: ' + err.message, 'error')
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Abrir Indisposición' }
+  }
+})
+
+function abrirModalCerrarIndisp(id) {
+  const it = indispCache[id]
+  if (!it) return
+  const elapsedMin = Math.max(0, Math.round((Date.now() - new Date(it.fechaInicio).getTime()) / 60000))
+  document.getElementById('ci-id').value        = id
+  document.getElementById('ci-fecha-fin').value = toLocalISODate(new Date())
+  document.getElementById('ci-hora-fin').value  = horaActualAR()
+  document.getElementById('ci-obs').value       = ''
+  document.getElementById('ci-info').innerHTML  = `
+    <div><strong>${escHtml(it.estacion)}</strong> · Vías: <strong>${escHtml((it.vias || []).join(', '))}</strong></div>
+    <div style="margin-top:4px;color:var(--text-secondary)"><strong>Inicio:</strong> ${formatFechaHoraAR(it.fechaInicio)} (hace ${formatDuracionMin(elapsedMin)})</div>
+    <div style="margin-top:4px"><strong>Problemática:</strong> ${escHtml(it.observacion)}</div>`
+  document.getElementById('modal-cerrar-indisp').style.display = 'flex'
+}
+
+function cerrarModalCerrarIndisp() {
+  document.getElementById('modal-cerrar-indisp').style.display = 'none'
+}
+
+document.getElementById('form-cerrar-indisp')?.addEventListener('submit', async e => {
+  e.preventDefault()
+  const id  = document.getElementById('ci-id').value
+  const btn = document.getElementById('ci-btn-guardar')
+  const body = {
+    fechaFin:          document.getElementById('ci-fecha-fin').value,
+    horaFin:           document.getElementById('ci-hora-fin').value,
+    observacionCierre: document.getElementById('ci-obs').value.trim()
+  }
+  try {
+    if (btn) { btn.disabled = true; btn.textContent = 'Cerrando...' }
+    await apiFetch(`/indisposiciones/${id}/cerrar`, { method: 'PUT', body: JSON.stringify(body) })
+    showNotification('Indisposición de vía cerrada correctamente.')
+    cerrarModalCerrarIndisp()
+    loadIndisposiciones()
+  } catch (err) {
+    showNotification('Error: ' + err.message, 'error')
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '✓ Confirmar Cierre' }
+  }
+})
+
+async function eliminarIndisp(id) {
+  if (!confirm('¿Eliminar este registro de indisposición?')) return
+  try {
+    await apiFetch(`/indisposiciones/${id}`, { method: 'DELETE' })
+    showNotification('Registro eliminado.')
+    loadIndisposiciones()
+  } catch (err) { showNotification('Error: ' + err.message, 'error') }
+}
+
+function imprimirComprobanteIndisp(id) {
+  const it = indispCache[id]
+  if (!it) return
+  const html = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Indisposición de Vías — ${escHtml(it.estacion)}</title>
+    <style>body{font-family:Arial,sans-serif;color:#1B2559;margin:28px}.box{max-width:760px;margin:0 auto;border:1px solid #CBD5E1;border-radius:10px;padding:24px}h1{font-size:19px;margin:0 0 4px}.sub{font-size:12px;color:#64748B;font-style:italic;margin-bottom:16px}.row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;font-size:13.5px}.lbl{font-size:11.5px;color:#64748B;font-weight:700;text-transform:uppercase}.val{margin-top:3px}.btn{background:#4318FF;color:#fff;border:none;padding:8px 16px;border-radius:8px;cursor:pointer;font-weight:700}@media print{.btn{display:none}}</style>
+    </head><body><div class="box">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #4318FF;padding-bottom:12px;margin-bottom:16px">
+        <div><div style="font-size:12px;font-weight:700;color:#4318FF">AUBASA · SISTEMA DE GESTIÓN INTEGRADO</div><h1>Indisposición de Vías (${escHtml(it.estacion)})</h1><div class="sub">Registro genérico digital PAU/05-A11.2 Rev 00</div></div>
+        <button class="btn" onclick="window.print()">🖨 Imprimir / PDF</button>
+      </div>
+      <div class="row"><div><div class="lbl">Nombre y Apellido</div><div class="val">${escHtml(it.nombreApellido)}</div></div><div><div class="lbl">Correo</div><div class="val">${escHtml(it.correo || '—')}</div></div></div>
+      <div class="row"><div><div class="lbl">Vías afectadas</div><div class="val"><strong>${escHtml((it.vias || []).join(', '))}</strong></div></div><div><div class="lbl">Estado</div><div class="val"><strong>${escHtml(it.estado)}</strong></div></div></div>
+      <div class="row"><div><div class="lbl">Fecha y Hora de inicio</div><div class="val">${formatFechaHoraAR(it.fechaInicio)}</div></div><div><div class="lbl">Fecha y Hora final</div><div class="val">${it.fechaFin ? formatFechaHoraAR(it.fechaFin) : 'En curso'}</div></div></div>
+      <div class="row"><div><div class="lbl">Duración total</div><div class="val"><strong>${it.duracionMinutos != null ? formatDuracionMin(it.duracionMinutos) : 'En curso'}</strong></div></div><div><div class="lbl">Cerrado por</div><div class="val">${escHtml(it.cerradoPor || '—')}</div></div></div>
+      <div style="margin-top:12px;padding:12px;background:#F8FAFC;border-radius:8px;font-size:13.5px"><div class="lbl">Observación de la problemática</div><div class="val">${escHtml(it.observacion)}</div></div>
+      ${it.observacionCierre ? `<div style="margin-top:10px;padding:12px;background:#F0FDF4;border-radius:8px;font-size:13.5px"><div class="lbl">Observación de cierre</div><div class="val">${escHtml(it.observacionCierre)}</div></div>` : ''}
+    </div></body></html>`
+  const w = window.open('', '_blank')
+  if (w) { w.document.write(html); w.document.close() }
 }
 
 // ─── Init ─────────────────────────────────────────────────────────────────────

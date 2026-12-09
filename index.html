@@ -74,6 +74,11 @@
                     Desvíos Pendientes
                     <span class="badge-nav" id="badge-pendientes" style="display:none">0</span>
                 </a>
+                <a href="#" class="nav-item" data-target="view-indisposiciones">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
+                    Indisposición de Vías
+                    <span class="badge-nav" id="badge-indisposiciones" style="display:none">0</span>
+                </a>
                 <a href="#" class="nav-item admin-only" data-target="view-usuarios" style="display:none">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
                     Usuarios
@@ -630,6 +635,97 @@
                             </div>
                         </div>
                         <div id="dc-lista"><p class="empty-state">Cargando...</p></div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- ═══ VIEW: INDISPOSICIÓN DE VÍAS ══════════════════════════════ -->
+            <div id="view-indisposiciones" class="view-section" style="display:none;">
+                <section class="kpi-grid" style="margin-bottom:16px">
+                    <div class="kpi-card">
+                        <div class="kpi-icon red">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
+                        </div>
+                        <div class="kpi-info">
+                            <h3>Indisposiciones Abiertas</h3>
+                            <p class="kpi-value" id="kpi-indisp-abiertas">—</p>
+                            <span class="trend negative">En curso ahora</span>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon green">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                        </div>
+                        <div class="kpi-info">
+                            <h3>Cerradas en el Período</h3>
+                            <p class="kpi-value" id="kpi-indisp-cerradas">—</p>
+                            <span class="trend positive">Vías rehabilitadas</span>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon blue">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                        </div>
+                        <div class="kpi-info">
+                            <h3>Tiempo Total Indisponible</h3>
+                            <p class="kpi-value" id="kpi-indisp-tiempo">—</p>
+                            <span class="trend neutral">Acumulado en el filtro</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Abiertas en curso -->
+                <section class="form-section">
+                    <div class="chart-card full-width">
+                        <div class="desvios-list-header" style="flex-wrap:wrap;gap:10px">
+                            <div>
+                                <h3 class="chart-title">Vías Indisponibles Actualmente (Abiertas)</h3>
+                                <p class="section-desc" style="margin:4px 0 0">Registro genérico digital PAU/05-A11.2 Rev 00 · Abrí la indisposición al ocurrir la falla y cerrala cuando la vía vuelve a quedar operativa.</p>
+                            </div>
+                            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                                <button class="btn-secondary btn-sm" onclick="loadIndisposiciones()">↺ Actualizar</button>
+                                <button class="btn-primary btn-sm" onclick="abrirModalNuevaIndisp()">+ Registrar Indisposición</button>
+                            </div>
+                        </div>
+                        <div id="indisp-abiertas-lista" style="margin-top:12px"><p class="empty-state">Cargando...</p></div>
+                    </div>
+                </section>
+
+                <!-- Historial -->
+                <section class="form-section">
+                    <div class="chart-card full-width">
+                        <div class="desvios-list-header" style="flex-wrap:wrap;gap:10px">
+                            <div>
+                                <h3 class="chart-title">Historial de Indisposición de Vías</h3>
+                                <p class="section-desc" style="margin:4px 0 0">Registros abiertos y cerrados con hora real de inicio, fin y duración.</p>
+                            </div>
+                            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                                <select id="indisp-filtro-estacion" class="repo-select" onchange="loadIndisposiciones()" style="min-width:150px">
+                                    <option value="">Todas las estaciones</option>
+                                    <option value="Berazategui">Berazategui</option>
+                                    <option value="Bernal">Bernal</option>
+                                    <option value="Dock Sud">Dock Sud</option>
+                                    <option value="Hudson">Hudson</option>
+                                    <option value="Quilmes">Quilmes</option>
+                                    <option value="Samborombón">Samborombón</option>
+                                    <option value="La Huella">La Huella</option>
+                                    <option value="Maipú">Maipú</option>
+                                    <option value="Mar Chiquita">Mar Chiquita</option>
+                                    <option value="Madariaga">Madariaga</option>
+                                    <option value="Operaciones">Operaciones</option>
+                                    <option value="SVIA">SVIA</option>
+                                </select>
+                                <select id="indisp-filtro-estado" class="repo-select" onchange="loadIndisposiciones()">
+                                    <option value="">Todos los estados</option>
+                                    <option value="Abierta">Abiertas</option>
+                                    <option value="Cerrada">Cerradas</option>
+                                </select>
+                                <select id="indisp-mes-desde" class="repo-select" onchange="loadIndisposiciones()"></select>
+                                <span style="font-size:13px;color:var(--text-secondary)">→</span>
+                                <select id="indisp-mes-hasta" class="repo-select" onchange="loadIndisposiciones()"></select>
+                            </div>
+                        </div>
+                        <div id="indisp-historial-lista" style="margin-top:12px"><p class="empty-state">Cargando...</p></div>
                     </div>
                 </section>
             </div>
@@ -1354,6 +1450,112 @@
         </div>
     </div>
 
-    <script src="app.js?v=3"></script>
+    <!-- ═══ MODAL: Abrir Indisposición de Vía ═══════════════════════════════ -->
+    <div id="modal-abrir-indisp" class="modal-overlay" style="display:none">
+        <div class="modal-card" style="max-width:620px;width:95%;max-height:92vh;overflow-y:auto">
+            <div class="modal-header">
+                <div class="modal-icon" style="background:#FEE2E2">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="#DC2626" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
+                </div>
+                <h2>Registrar Indisposición de Vía</h2>
+            </div>
+            <div class="modal-body">
+                <form id="form-abrir-indisp" class="custom-form" style="display:flex;flex-direction:column;gap:12px">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Estación / Peaje *</label>
+                            <select id="ind-estacion" required onchange="renderViasCheckIndisp()">
+                                <option value="">— Seleccioná —</option>
+                                <option value="Berazategui">Berazategui</option>
+                                <option value="Bernal">Bernal</option>
+                                <option value="Dock Sud">Dock Sud</option>
+                                <option value="Hudson">Hudson</option>
+                                <option value="Quilmes">Quilmes</option>
+                                <option value="Samborombón">Samborombón</option>
+                                <option value="La Huella">La Huella</option>
+                                <option value="Maipú">Maipú</option>
+                                <option value="Mar Chiquita">Mar Chiquita</option>
+                                <option value="Madariaga">Madariaga</option>
+                                <option value="Operaciones">Operaciones</option>
+                                <option value="SVIA">SVIA</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Fecha *</label>
+                            <input type="date" id="ind-fecha" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Hora de inicio *</label>
+                            <input type="time" id="ind-hora-inicio" required>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Nombre y apellido *</label>
+                            <input type="text" id="ind-nombre" required placeholder="Nombre y apellido">
+                        </div>
+                        <div class="form-group">
+                            <label>Correo *</label>
+                            <input type="email" id="ind-correo" required placeholder="correo@aubasa.com.ar">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Vías afectadas * <small style="font-weight:400;color:var(--text-secondary)">(marcá una o varias)</small></label>
+                        <div id="ind-vias-grid" class="estaciones-check-grid" style="margin-top:6px"></div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Observación de la problemática *</label>
+                        <textarea id="ind-obs" rows="3" required placeholder="Describí el motivo de la indisposición de la vía..."></textarea>
+                    </div>
+
+                    <div class="form-actions modal-actions">
+                        <button type="button" class="btn-secondary" onclick="cerrarModalNuevaIndisp()">Cancelar</button>
+                        <button type="submit" class="btn-primary" id="ind-btn-abrir" style="background:#DC2626">Abrir Indisposición</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ MODAL: Cerrar Indisposición de Vía ══════════════════════════════ -->
+    <div id="modal-cerrar-indisp" class="modal-overlay" style="display:none">
+        <div class="modal-card" style="max-width:520px;width:95%">
+            <div class="modal-header">
+                <div class="modal-icon" style="background:#DCFCE7">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                </div>
+                <h2>Cerrar Indisposición de Vía</h2>
+            </div>
+            <div class="modal-body">
+                <div id="ci-info" style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:12px;margin-bottom:14px;font-size:13px"></div>
+                <form id="form-cerrar-indisp" class="custom-form">
+                    <input type="hidden" id="ci-id">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Fecha de habilitación *</label>
+                            <input type="date" id="ci-fecha-fin" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Hora final *</label>
+                            <input type="time" id="ci-hora-fin" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Observación de cierre / solución <small style="font-weight:400;color:var(--text-secondary)">(opcional)</small></label>
+                        <textarea id="ci-obs" rows="2" placeholder="Ej: Se reemplazó barrera / se restableció comunicación..."></textarea>
+                    </div>
+                    <div class="form-actions modal-actions">
+                        <button type="button" class="btn-secondary" onclick="cerrarModalCerrarIndisp()">Cancelar</button>
+                        <button type="submit" class="btn-primary" id="ci-btn-guardar" style="background:#16A34A">✓ Confirmar Cierre</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js?v=4"></script>
 </body>
 </html>
