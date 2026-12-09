@@ -42,6 +42,70 @@ function esRestringido(u) {
   return u.rol !== 'admin' && !(u.estaciones || []).includes('Todas')
 }
 
+function escHtmlSrv(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')
+}
+
+function generarEvidenciaHtml({ form, estacionFinal, nombre, email, fecha, equipos, observaciones }) {
+  const fechaFmt = parseDate(fecha).toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', year: 'numeric' })
+  const okCount    = equipos.filter(e => e.estado === 'correcto').length
+  const fallaCount = equipos.filter(e => e.estado === 'falla').length
+  const rows = equipos.map((e, idx) => `
+    <tr style="background:${e.estado === 'falla' ? '#FEF2F2' : (idx % 2 ? '#F8FAFC' : '#FFFFFF')}">
+      <td>${idx + 1}</td>
+      <td><strong>${escHtmlSrv(e.codigo)}</strong></td>
+      <td>${escHtmlSrv(e.descripcion || '')}</td>
+      <td style="text-align:center;font-weight:700;color:${e.estado === 'falla' ? '#DC2626' : '#16A34A'}">${e.estado === 'falla' ? '✕ FALLA' : '✓ OK'}</td>
+      <td>${escHtmlSrv(e.observacion || '—')}</td>
+    </tr>`).join('')
+
+  return `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Evidencia — ${escHtmlSrv(form.titulo)}</title>
+  <style>
+    body { font-family: Arial, sans-serif; color: #1B2559; margin: 24px; background: #F4F7FE; }
+    .sheet { max-width: 900px; margin: 0 auto; background: #fff; padding: 28px; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,.06); }
+    .top { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #4318FF; padding-bottom: 14px; margin-bottom: 18px; }
+    h1 { font-size: 20px; margin: 0 0 4px; }
+    .sub { font-size: 12px; color: #64748B; font-style: italic; }
+    .meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px; margin-bottom: 18px; font-size: 13px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { background: #1B2559; color: #fff; text-align: left; padding: 8px 10px; }
+    td { padding: 8px 10px; border-bottom: 1px solid #E2E8F0; }
+    .obs { margin-top: 16px; padding: 12px; background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 8px; font-size: 13px; }
+    .print-btn { background: #4318FF; color: #fff; border: none; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-weight: 700; font-size: 13px; }
+    @media print { body { background: #fff; margin: 0; } .sheet { box-shadow: none; padding: 0; } .print-btn { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="sheet">
+    <div class="top">
+      <div>
+        <div style="font-weight:700;color:#4318FF;font-size:13px;margin-bottom:4px">AUBASA · SISTEMA DE GESTIÓN INTEGRADO</div>
+        <h1>${escHtmlSrv(form.titulo)}</h1>
+        ${form.codigoRegistro ? `<div class="sub">${escHtmlSrv(form.codigoRegistro)}</div>` : ''}
+      </div>
+      <button class="print-btn" onclick="window.print()">🖨 Imprimir / Guardar PDF</button>
+    </div>
+    <div class="meta">
+      <div><strong>Estación / Sector:</strong><br>${escHtmlSrv(estacionFinal)}</div>
+      <div><strong>Fecha de verificación:</strong><br>${fechaFmt}</div>
+      <div><strong>Responsable:</strong><br>${escHtmlSrv(nombre)}</div>
+      <div><strong>Correo:</strong><br>${escHtmlSrv(email)}</div>
+      <div><strong>Resultado:</strong><br><span style="color:#16A34A;font-weight:700">${okCount} OK</span> · <span style="color:#DC2626;font-weight:700">${fallaCount} Fallas</span></div>
+    </div>
+    <table>
+      <thead><tr><th>#</th><th>Unidad / Ítem</th><th>Sección</th><th style="text-align:center">Estado</th><th>Observación</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    ${observaciones?.trim() ? `<div class="obs"><strong>Observaciones generales:</strong><br>${escHtmlSrv(observaciones.trim())}</div>` : ''}
+  </div>
+</body>
+</html>`
+}
+
 // ══════════════════════════════════════════════════════════════════════════════
 // RUTAS PÚBLICAS (sin login — usadas por supervisores desde el link compartido)
 // ══════════════════════════════════════════════════════════════════════════════
@@ -186,6 +250,19 @@ router.post('/public/:slug/responder', async (req, res) => {
 
     const tieneFallas = desviosACrear.length > 0
 
+    // Generar documento HTML imprimible como evidencia auditable en Repositorio
+    const evidenciaHtml = generarEvidenciaHtml({
+      form,
+      estacionFinal,
+      nombre: nombre.trim(),
+      email:  email.trim(),
+      fecha,
+      equipos,
+      observaciones
+    })
+    const evidenciaBuffer = Buffer.from(evidenciaHtml, 'utf8')
+    const evidenciaNombre = `Registro_${form.slug}_${fecha}.html`
+
     // 1. Registrar la Inspección para que figure como REALIZADO en el Plan de Mantenimiento
     const insp = await Inspeccion.create({
       estacion:               estacionFinal,
@@ -197,7 +274,10 @@ router.post('/public/:slug/responder', async (req, res) => {
       tieneFallas,
       tareasVerificadas:      Array.from(tareasSet),
       observacionesGenerales: observaciones?.trim() || null,
-      tipoVerificacion:       'Personal AUBASA'
+      tipoVerificacion:       'Personal AUBASA',
+      evidenciaNombre,
+      evidenciaMimeType:      'text/html; charset=utf-8',
+      evidenciaData:          evidenciaBuffer
     })
 
     // 2. Crear los Desvíos pendientes de completar por el Jefe de Estación

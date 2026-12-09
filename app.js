@@ -1903,7 +1903,9 @@ async function loadRepositorio() {
       <tbody>
         ${inspecciones.map(i => {
           const fecha = formatDate(i.fecha || i.createdAt)
-          const tipo  = i.archivoNombre === 'Verificación manual' ? '✏ Manual' : '🤖 IA'
+          const tipo  = i.archivoNombre === 'Verificación manual'
+            ? '✏ Manual'
+            : (i.archivoNombre?.startsWith('Formulario digital:') ? '📋 Formulario' : '🤖 IA')
           const fallas = i.tieneFallas
             ? `<span style="color:var(--danger-color);font-weight:600">Sí (${(i.desviosGenerados||[]).length})</span>`
             : `<span style="color:var(--success-color)">No</span>`
