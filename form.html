@@ -74,10 +74,10 @@
     .radio-pill { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; font-size: 13.5px; background: #FAFBFF; }
     .radio-pill input { accent-color: var(--primary); }
 
-    .img-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
-    .img-card { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; cursor: pointer; background: #FAFBFF; }
-    .img-card img { width: 100%; height: 180px; object-fit: contain; background: #fff; display: block; }
-    .img-card p { font-size: 12px; font-weight: 600; padding: 8px 10px; color: var(--text); border-top: 1px solid var(--border); }
+    .img-grid { display: flex; flex-direction: column; gap: 18px; }
+    .img-card { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; cursor: pointer; background: #fff; }
+    .img-card p { font-size: 13.5px; font-weight: 700; padding: 10px 14px; color: var(--text); background: #F8FAFC; border-bottom: 1px solid var(--border); }
+    .img-card img { width: 100%; height: auto; max-height: 580px; object-fit: contain; background: #fff; display: block; padding: 10px; }
 
     .btn-mini {
       background: var(--primary-light);
@@ -196,7 +196,7 @@
           <div class="img-grid">
             ${f.imagenesApoyo.map(img => {
               const url = `${API_URL}/formularios/public/${encodeURIComponent(f.slug)}/imagen/${img._id}`
-              return `<div class="img-card" onclick="abrirLightbox('${url}')"><img src="${url}" alt="${esc(img.titulo)}"><p>${esc(img.titulo)}</p></div>`
+              return `<div class="img-card" onclick="abrirLightbox('${url}')"><p>${esc(img.titulo)}</p><img src="${url}" alt="${esc(img.titulo)}"></div>`
             }).join('')}
           </div>
         </div>` : ''
