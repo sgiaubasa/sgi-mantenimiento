@@ -2039,9 +2039,6 @@ function renderRegistrosDetalle(mesIdx, eqIdx) {
           ? '✏ Manual'
           : (i.archivoNombre?.startsWith('Formulario digital:') ? '📋 Formulario' : '🤖 IA')
         const tipoTitle = i.archivoNombre?.startsWith('Formulario digital:') ? ` title="${escHtml(i.archivoNombre)}"` : ''
-        const noCompBadge = i.computa === false
-          ? `<span style="display:inline-block;margin-left:6px;font-size:10px;background:#FEF3C7;color:#92400E;padding:1px 6px;border-radius:6px;font-weight:600" title="${escHtml(i.motivoNoComputa || 'No computa en el cumplimiento')}">No computa (mismo día)</span>`
-          : ''
         const todasTareas = (i.tareasVerificadas || []).join(', ')
         const tareas = (i.tareasVerificadas || []).slice(0, 3).join(', ') + (i.tareasVerificadas?.length > 3 ? '…' : '')
         const fallas = i.tieneFallas
@@ -2057,10 +2054,10 @@ function renderRegistrosDetalle(mesIdx, eqIdx) {
         const elimBtn = usuarioActual?.rol === 'admin'
           ? `<button class="btn-icon-sm" style="color:var(--danger-color)" onclick="eliminarInspeccion('${i._id}')" title="Eliminar verificación">✕</button>`
           : ''
-        return `<tr style="border-bottom:1px solid #F8FAFC;${i.computa === false ? 'opacity:0.78' : ''}">
+        return `<tr style="border-bottom:1px solid #F8FAFC">
           <td style="padding:5px 10px;font-size:12px;white-space:nowrap">${fecha}</td>
           <td style="padding:5px 10px;font-size:12px">${escHtml(i.estacion)}</td>
-          <td style="padding:5px 10px;font-size:12px;white-space:nowrap"${tipoTitle}>${tipo}${noCompBadge}</td>
+          <td style="padding:5px 10px;font-size:12px;white-space:nowrap"${tipoTitle}>${tipo}</td>
           <td style="padding:5px 10px;font-size:12px;color:var(--text-secondary)" title="${escHtml(todasTareas)}">${escHtml(tareas) || '—'}</td>
           <td style="padding:5px 10px;font-size:12px;text-align:center">${fallas}</td>
           <td style="padding:5px 10px;font-size:12px;text-align:center;display:flex;gap:6px;justify-content:center;align-items:center">${evBtn}${editBtn}${elimBtn}</td>
