@@ -1976,7 +1976,10 @@ function toggleTodoDetalle() {
   const open  = [...rows].some(r => r.style.display !== 'none')
   rows.forEach(r => r.style.display = open ? 'none' : '')
   // Ocultar registros si colapsamos
-  if (open) document.querySelectorAll('.dc-row-regs').forEach(r => r.style.display = 'none')
+  if (open) {
+    document.querySelectorAll('.dc-row-regs').forEach(r => r.style.display = 'none')
+    document.querySelectorAll('[id^="dc-eqicon-"]').forEach(ic => ic.textContent = '▶')
+  }
   document.querySelectorAll('.dc-icon-mes').forEach(ic => ic.textContent = open ? '▶' : '▲')
   if (btn) btn.textContent = open ? '⊞ Expandir todo' : '⊟ Colapsar todo'
 }
@@ -1987,85 +1990,91 @@ function toggleDetalleMes(mesIdx) {
   const visible = [...eqRows].some(r => r.style.display !== 'none')
   eqRows.forEach(r => r.style.display = visible ? 'none' : '')
   // Ocultar registros si colapsamos el mes
-  if (visible) document.querySelectorAll(`.dc-row-regs[data-mes="${mesIdx}"]`).forEach(r => r.style.display = 'none')
+  if (visible) {
+    document.querySelectorAll(`.dc-row-regs[data-mes="${mesIdx}"]`).forEach(r => r.style.display = 'none')
+    document.querySelectorAll(`[id^="dc-eqicon-${mesIdx}-"]`).forEach(ic => ic.textContent = '▶')
+  }
   if (icon) icon.textContent = visible ? '▶' : '▲'
 }
 
-function toggleDetalleEquipo(mesIdx, eqIdx, prefix) {
+let _dcRegistrosCache = {}
+
+function toggleDetalleEquipo(mesIdx, eqIdx) {
   const regsRow = document.getElementById(`dc-regs-${mesIdx}-${eqIdx}`)
   const icon    = document.getElementById(`dc-eqicon-${mesIdx}-${eqIdx}`)
   if (!regsRow) return
   const visible = regsRow.style.display !== 'none'
   regsRow.style.display = visible ? 'none' : ''
   if (icon) icon.textContent = visible ? '▶' : '▲'
-  if (!visible) cargarRegistrosDetalle(mesIdx, eqIdx, prefix)
+  if (!visible) renderRegistrosDetalle(mesIdx, eqIdx)
 }
 
-async function cargarRegistrosDetalle(mesIdx, eqIdx, prefix) {
+function renderRegistrosDetalle(mesIdx, eqIdx) {
   const inner = document.getElementById(`dc-regs-inner-${mesIdx}-${eqIdx}`)
   if (!inner || inner.dataset.loaded === 'true') return
-  inner.innerHTML = '<span style="color:var(--text-secondary);font-size:12px">Cargando registros...</span>'
 
-  const anio     = document.getElementById('dc-anio')?.value    || new Date().getFullYear()
-  const estacion = document.getElementById('dc-estacion')?.value || ''
-  const mesNum   = mesIdx + 1
-  const lastDay  = new Date(anio, mesNum, 0).getDate()
-  const desde    = `${anio}-${String(mesNum).padStart(2,'0')}-01`
-  const hasta    = `${anio}-${String(mesNum).padStart(2,'0')}-${String(lastDay).padStart(2,'0')}`
+  const inspecciones = _dcRegistrosCache[`${mesIdx}-${eqIdx}`] || []
+  inner.dataset.loaded = 'true'
 
-  const params = new URLSearchParams({ desde, hasta })
-  if (prefix)   params.set('prefix', prefix)
-  if (estacion) params.set('estacion', estacion)
-
-  try {
-    const inspecciones = await apiFetch('/inspecciones?' + params)
-    inner.dataset.loaded = 'true'
-
-    if (!inspecciones.length) {
-      inner.innerHTML = '<p style="color:var(--text-secondary);font-style:italic;font-size:12px;margin:6px 0">Sin registros para este tipo y período.</p>'
-      return
-    }
-
-    inner.innerHTML = `<table style="width:100%;border-collapse:collapse;margin:6px 0">
-      <thead>
-        <tr style="border-bottom:1px solid #E0E5F2">
-          <th style="text-align:left;padding:4px 10px;font-size:11px;color:var(--text-secondary);font-weight:600;text-transform:uppercase">Fecha</th>
-          <th style="text-align:left;padding:4px 10px;font-size:11px;color:var(--text-secondary);font-weight:600;text-transform:uppercase">Estación</th>
-          <th style="text-align:center;padding:4px 10px;font-size:11px;color:var(--text-secondary);font-weight:600;text-transform:uppercase">Tipo</th>
-          <th style="text-align:center;padding:4px 10px;font-size:11px;color:var(--text-secondary);font-weight:600;text-transform:uppercase">Fallas</th>
-          <th style="text-align:center;padding:4px 10px;font-size:11px;color:var(--text-secondary);font-weight:600;text-transform:uppercase">Evidencia</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${inspecciones.map(i => {
-          const fecha  = formatDate(i.fecha || i.createdAt)
-          const tipo   = i.archivoNombre === 'Verificación manual' ? '✏ Manual' : '🤖 IA'
-          const fallas = i.tieneFallas
-            ? `<span style="color:var(--danger-color);font-weight:600">Sí (${(i.desviosGenerados||[]).length})</span>`
-            : `<span style="color:var(--success-color)">No</span>`
-          const evCount = i.evidencias?.length || (i.evidenciaNombre ? 1 : 0)
-          const evBtn   = evCount > 0
-            ? `<button class="btn-secondary btn-sm" style="font-size:11px;padding:3px 8px" onclick="verEvidencia('${i._id}',${evCount})">📎 Ver</button>`
-            : '<span style="color:var(--text-secondary)">—</span>'
-          return `<tr style="border-bottom:1px solid #F8FAFC">
-            <td style="padding:5px 10px;font-size:12px;white-space:nowrap">${fecha}</td>
-            <td style="padding:5px 10px;font-size:12px">${escHtml(i.estacion)}</td>
-            <td style="padding:5px 10px;font-size:12px;text-align:center">${tipo}</td>
-            <td style="padding:5px 10px;font-size:12px;text-align:center">${fallas}</td>
-            <td style="padding:5px 10px;font-size:12px;text-align:center">${evBtn}</td>
-          </tr>`
-        }).join('')}
-      </tbody>
-    </table>`
-  } catch (err) {
-    inner.innerHTML = `<p style="color:var(--danger-color);font-size:12px">Error: ${err.message}</p>`
+  if (!inspecciones.length) {
+    inner.innerHTML = '<p style="color:var(--text-secondary);font-style:italic;font-size:12px;margin:6px 0">Sin registros para este tipo y período.</p>'
+    return
   }
+
+  inner.innerHTML = `<table style="width:100%;border-collapse:collapse;margin:6px 0">
+    <thead>
+      <tr style="border-bottom:1px solid #E0E5F2">
+        <th style="text-align:left;padding:4px 10px;font-size:11px;color:var(--text-secondary);font-weight:600;text-transform:uppercase">Fecha</th>
+        <th style="text-align:left;padding:4px 10px;font-size:11px;color:var(--text-secondary);font-weight:600;text-transform:uppercase">Estación</th>
+        <th style="text-align:left;padding:4px 10px;font-size:11px;color:var(--text-secondary);font-weight:600;text-transform:uppercase">Tipo</th>
+        <th style="text-align:left;padding:4px 10px;font-size:11px;color:var(--text-secondary);font-weight:600;text-transform:uppercase">Ítems verificados</th>
+        <th style="text-align:center;padding:4px 10px;font-size:11px;color:var(--text-secondary);font-weight:600;text-transform:uppercase">Fallas</th>
+        <th style="text-align:center;padding:4px 10px;font-size:11px;color:var(--text-secondary);font-weight:600;text-transform:uppercase">Evidencia</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${inspecciones.map(i => {
+        const fecha = formatDate(i.fecha || i.createdAt)
+        const tipo  = i.archivoNombre === 'Verificación manual'
+          ? '✏ Manual'
+          : (i.archivoNombre?.startsWith('Formulario digital:') ? '📋 Formulario' : '🤖 IA')
+        const tipoTitle = i.archivoNombre?.startsWith('Formulario digital:') ? ` title="${escHtml(i.archivoNombre)}"` : ''
+        const noCompBadge = i.computa === false
+          ? `<span style="display:inline-block;margin-left:6px;font-size:10px;background:#FEF3C7;color:#92400E;padding:1px 6px;border-radius:6px;font-weight:600" title="${escHtml(i.motivoNoComputa || 'No computa en el cumplimiento')}">No computa (mismo día)</span>`
+          : ''
+        const todasTareas = (i.tareasVerificadas || []).join(', ')
+        const tareas = (i.tareasVerificadas || []).slice(0, 3).join(', ') + (i.tareasVerificadas?.length > 3 ? '…' : '')
+        const fallas = i.tieneFallas
+          ? `<span style="color:var(--danger-color);font-weight:600">Sí (${(i.desviosGenerados||[]).length})</span>`
+          : `<span style="color:var(--success-color)">No</span>`
+        const evCount = i.evCount != null ? i.evCount : (i.evidencias?.length || (i.evidenciaNombre ? 1 : 0))
+        const evBtn = evCount > 0
+          ? `<button class="btn-secondary btn-sm" style="font-size:11px;padding:3px 8px" onclick="verEvidencia('${i._id}',${evCount})" title="${escHtml(i.evidenciaNombre||'')}">📎 Ver${evCount > 1 ? ` (${evCount})` : ''}</button>`
+          : '<span style="color:var(--text-secondary);font-size:12px">—</span>'
+        const editBtn = usuarioActual?.rol === 'admin'
+          ? `<button class="btn-icon-sm" style="color:var(--primary-color)" onclick="abrirModalEditarInsp('${i._id}')" title="Editar verificación">✏</button>`
+          : ''
+        const elimBtn = usuarioActual?.rol === 'admin'
+          ? `<button class="btn-icon-sm" style="color:var(--danger-color)" onclick="eliminarInspeccion('${i._id}')" title="Eliminar verificación">✕</button>`
+          : ''
+        return `<tr style="border-bottom:1px solid #F8FAFC;${i.computa === false ? 'opacity:0.78' : ''}">
+          <td style="padding:5px 10px;font-size:12px;white-space:nowrap">${fecha}</td>
+          <td style="padding:5px 10px;font-size:12px">${escHtml(i.estacion)}</td>
+          <td style="padding:5px 10px;font-size:12px;white-space:nowrap"${tipoTitle}>${tipo}${noCompBadge}</td>
+          <td style="padding:5px 10px;font-size:12px;color:var(--text-secondary)" title="${escHtml(todasTareas)}">${escHtml(tareas) || '—'}</td>
+          <td style="padding:5px 10px;font-size:12px;text-align:center">${fallas}</td>
+          <td style="padding:5px 10px;font-size:12px;text-align:center;display:flex;gap:6px;justify-content:center;align-items:center">${evBtn}${editBtn}${elimBtn}</td>
+        </tr>`
+      }).join('')}
+    </tbody>
+  </table>`
 }
 
 async function loadDetalleCumpl() {
   const contenedor = document.getElementById('dc-lista')
   if (!contenedor) return
   contenedor.innerHTML = '<p class="empty-state">Cargando...</p>'
+  _dcRegistrosCache = {}
 
   const estacion = document.getElementById('dc-estacion')?.value || ''
   const anio     = document.getElementById('dc-anio')?.value    || new Date().getFullYear()
@@ -2097,19 +2106,22 @@ async function loadDetalleCumpl() {
       <tbody>`
 
     for (const fila of resultado) {
-      const { mesIdx, planificado, ejecutado, porcentaje, detalle } = fila
+      const { mesIdx, planificado, ejecutado, porcentaje, totalRegistros = 0, detalle } = fila
       const label       = MESES_LABEL[mesIdx]
       const esMesActual = mesIdx === mesActual && Number(anio) === new Date().getFullYear()
       const pctColor    = colorPct(porcentaje)
       const pct         = porcentaje !== null ? `${porcentaje}%` : '—'
       const barra       = porcentaje !== null
         ? `<div style="background:#E5E7EB;border-radius:4px;height:8px;overflow:hidden"><div style="background:${pctColor};height:100%;width:${Math.min(porcentaje,100)}%;transition:width .3s"></div></div>` : ''
+      const regsMesBadge = totalRegistros > 0
+        ? `<span style="font-size:11px;font-weight:500;color:var(--text-secondary);margin-left:8px">${totalRegistros} registro${totalRegistros !== 1 ? 's' : ''}</span>`
+        : ''
 
       // ── Nivel 1: Fila del mes ──────────────────────────────────────
       html += `<tr style="background:${esMesActual ? '#EEF2FF' : '#F8FAFC'};cursor:pointer;border-top:2px solid #E0E5F2" onclick="toggleDetalleMes(${mesIdx})">
         <td style="padding:10px 12px;font-weight:700;color:var(--text-primary)">
           <span id="dc-icon-${mesIdx}" class="dc-icon-mes" style="margin-right:8px;font-size:11px;color:var(--primary-color)">▶</span>
-          ${label}${esMesActual ? ' <span style="font-size:10px;background:var(--primary-color);color:#fff;padding:2px 6px;border-radius:10px;font-weight:600">HOY</span>' : ''}
+          ${label}${esMesActual ? ' <span style="font-size:10px;background:var(--primary-color);color:#fff;padding:2px 6px;border-radius:10px;font-weight:600">HOY</span>' : ''}${regsMesBadge}
         </td>
         <td style="text-align:right;padding:10px 12px;font-weight:600">${planificado.toLocaleString('es-AR')}</td>
         <td style="text-align:right;padding:10px 12px;font-weight:600">${ejecutado.toLocaleString('es-AR')}</td>
@@ -2119,32 +2131,47 @@ async function loadDetalleCumpl() {
 
       if (!detalle.length) {
         html += `<tr class="dc-row-equipo" data-mes="${mesIdx}" style="display:none">
-          <td colspan="5" style="padding:8px 12px 8px 36px;font-size:12px;color:var(--text-secondary)">Sin ítems planificados para este mes.</td>
+          <td colspan="5" style="padding:8px 12px 8px 36px;font-size:12px;color:var(--text-secondary)">Sin ítems planificados ni registros para este mes.</td>
         </tr>`
       }
 
       for (let i = 0; i < detalle.length; i++) {
         const d      = detalle[i]
-        const dColor = colorPct(d.porcentaje)
-        const dBarra = `<div style="background:#E5E7EB;border-radius:4px;height:6px;overflow:hidden"><div style="background:${dColor};height:100%;width:${Math.min(d.porcentaje,100)}%"></div></div>`
-        const badge  = d.codigoPrefix ? `<span style="font-size:10px;font-weight:700;color:var(--primary-color);background:#EEF2FF;padding:2px 6px;border-radius:6px;margin-left:6px">${d.codigoPrefix}</span>` : ''
+        const regs   = d.registros || []
+        _dcRegistrosCache[`${mesIdx}-${i}`] = regs
+
+        const sinPlan = !(d.planificado > 0)
+        const dColor  = colorPct(d.porcentaje)
+        const dBarra  = d.porcentaje !== null && d.porcentaje !== undefined
+          ? `<div style="background:#E5E7EB;border-radius:4px;height:6px;overflow:hidden"><div style="background:${dColor};height:100%;width:${Math.min(d.porcentaje,100)}%"></div></div>`
+          : '<span style="color:var(--text-secondary);font-size:12px">—</span>'
+        const badge   = d.codigoPrefix ? `<span style="font-size:10px;font-weight:700;color:var(--primary-color);background:#EEF2FF;padding:2px 6px;border-radius:6px;margin-left:6px">${escHtml(d.codigoPrefix)}</span>` : ''
+        const sinPlanBadge = sinPlan
+          ? `<span style="font-size:10px;font-weight:600;color:#64748B;background:#F1F5F9;padding:2px 6px;border-radius:6px;margin-left:6px">Sin programar</span>`
+          : ''
+        const exclBadge = (d.registrosExcluidos || 0) > 0
+          ? `<span style="font-size:10px;font-weight:600;color:#92400E;background:#FEF3C7;padding:2px 6px;border-radius:6px;margin-left:6px" title="Solo computa 1 registro por día calendario y estación">${d.registrosComputados}/${regs.length} computados</span>`
+          : ''
+        const verRegsTxt = regs.length > 0
+          ? `ver registros (${regs.length})`
+          : 'sin registros'
 
         // ── Nivel 2: Fila del tipo de equipo (clickeable para registros) ──
         html += `<tr class="dc-row-equipo" data-mes="${mesIdx}" id="dc-eq-${mesIdx}-${i}"
             style="display:none;background:#fff;border-top:1px solid #F1F5F9;cursor:pointer"
-            onclick="toggleDetalleEquipo(${mesIdx},${i},'${d.codigoPrefix}')">
+            onclick="toggleDetalleEquipo(${mesIdx},${i})">
           <td style="padding:8px 12px 8px 36px;font-size:13px;color:var(--text-primary)">
             <span id="dc-eqicon-${mesIdx}-${i}" style="margin-right:6px;font-size:10px;color:var(--primary-color)">▶</span>
-            ${escHtml(d.equipo)}${badge}
-            <span style="font-size:11px;color:var(--text-secondary);margin-left:8px">ver registros</span>
+            ${escHtml(d.equipo)}${badge}${sinPlanBadge}${exclBadge}
+            <span style="font-size:11px;color:${regs.length > 0 ? 'var(--primary-color)' : 'var(--text-secondary)'};margin-left:8px">${verRegsTxt}</span>
           </td>
-          <td style="text-align:right;padding:8px 12px;font-size:13px;color:var(--text-secondary)">${d.planificado.toLocaleString('es-AR')}</td>
-          <td style="text-align:right;padding:8px 12px;font-size:13px;color:var(--text-secondary)">${d.ejecutado.toLocaleString('es-AR')}</td>
-          <td style="text-align:right;padding:8px 12px;font-size:13px;font-weight:600;color:${dColor}">${d.porcentaje}%</td>
+          <td style="text-align:right;padding:8px 12px;font-size:13px;color:var(--text-secondary)">${sinPlan ? '—' : d.planificado.toLocaleString('es-AR')}</td>
+          <td style="text-align:right;padding:8px 12px;font-size:13px;color:var(--text-secondary)">${sinPlan ? '—' : d.ejecutado.toLocaleString('es-AR')}</td>
+          <td style="text-align:right;padding:8px 12px;font-size:13px;font-weight:600;color:${dColor}">${d.porcentaje !== null && d.porcentaje !== undefined ? d.porcentaje + '%' : '—'}</td>
           <td style="padding:8px 12px">${dBarra}</td>
         </tr>`
 
-        // ── Nivel 3: Contenedor de registros (lazy-load) ──────────────
+        // ── Nivel 3: Contenedor de registros (misma info que Repositorio) ─
         html += `<tr class="dc-row-regs" data-mes="${mesIdx}" id="dc-regs-${mesIdx}-${i}" style="display:none;background:#F8FBFF">
           <td colspan="5" style="padding:4px 12px 10px 60px;border-top:1px dashed #E0E5F2">
             <div id="dc-regs-inner-${mesIdx}-${i}">Cargando...</div>
@@ -2220,7 +2247,9 @@ async function abrirModalEditarInsp(id) {
     document.getElementById('ei-observaciones').value = insp.observacionesGenerales || ''
     document.getElementById('ei-desvios-nuevos').innerHTML = ''
 
-    const tipo = insp.archivoNombre === 'Verificación manual' ? '✏ Manual' : '🤖 IA'
+    const tipo = insp.archivoNombre === 'Verificación manual'
+      ? '✏ Manual'
+      : (insp.archivoNombre?.startsWith('Formulario digital:') ? '📋 Formulario' : '🤖 IA')
     document.getElementById('ei-titulo-sub').textContent =
       `${tipo} · ${insp.estacion} · ${formatDate(insp.fecha || insp.createdAt)}`
 
@@ -2330,6 +2359,7 @@ async function guardarEdicionInsp() {
     loadRepositorio()
     loadKpis()
     loadCumplimiento()
+    if (document.getElementById('view-detalle-cumpl')?.style.display !== 'none') loadDetalleCumpl()
   } catch (err) { showNotification('Error: ' + err.message, 'error') }
   finally { if (btn) { btn.disabled = false; btn.textContent = 'Guardar cambios' } }
 }
@@ -2342,6 +2372,7 @@ async function eliminarInspeccion(id) {
     loadRepositorio()
     loadCumplimiento()
     loadKpis()
+    if (document.getElementById('view-detalle-cumpl')?.style.display !== 'none') loadDetalleCumpl()
   } catch (err) { showNotification('Error: ' + err.message, 'error') }
 }
 
@@ -2454,6 +2485,8 @@ async function abrirModalFormulario(id = null) {
     document.getElementById('fm-codigo').value   = f.codigoRegistro || ''
     document.getElementById('fm-desc').value     = f.descripcion || ''
     document.getElementById('fm-elegir-peaje').checked = Boolean(f.permitirElegirEstacion)
+    const unoDiaEl = document.getElementById('fm-uno-por-dia')
+    if (unoDiaEl) unoDiaEl.checked = Boolean(f.unoPorDiaPorEstacion)
     await cargarPlanItemsFormulario(f.planItemId?._id || f.planItemId || '')
     ;(f.secciones || []).forEach(sec => agregarSeccionBuilder(sec.tipo, sec))
     fmImagenesExistentes = (f.imagenesApoyo || []).map(i => ({ _id: i._id, titulo: i.titulo || i.nombre || 'Imagen' }))
@@ -2601,6 +2634,7 @@ document.getElementById('form-builder')?.addEventListener('submit', async e => {
   }
 
   const permitirElegirEstacion = document.getElementById('fm-elegir-peaje').checked
+  const unoPorDiaPorEstacion   = Boolean(document.getElementById('fm-uno-por-dia')?.checked)
   const datos = {
     titulo,
     codigoRegistro:         document.getElementById('fm-codigo').value.trim(),
@@ -2608,6 +2642,7 @@ document.getElementById('form-builder')?.addEventListener('submit', async e => {
     estacion,
     permitirElegirEstacion,
     opcionesEstacion:       permitirElegirEstacion ? ['Samborombón','Maipú','La Huella','Madariaga','Mar Chiquita','Berazategui','Bernal','Dock Sud','Hudson','Quilmes'] : [],
+    unoPorDiaPorEstacion,
     planItemId:             document.getElementById('fm-plan-item').value || null,
     secciones,
     mantenerImagenesIds:    fmImagenesExistentes.map(i => i._id)

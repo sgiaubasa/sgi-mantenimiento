@@ -406,6 +406,11 @@
             <p style="color:var(--muted);margin-top:10px;line-height:1.5">
               La verificación quedó registrada como <strong>Realizada</strong> en el Plan de Mantenimiento (${data.totalEquipos} ítems evaluados).
             </p>
+            ${data.yaComputadoHoy
+              ? `<p style="margin-top:12px;padding:12px;border-radius:10px;background:#EFF6FF;color:#1E40AF;font-size:13px">
+                  ℹ Ya existía un registro para esta estación en el día de la fecha. Esta carga quedó guardada en el Repositorio (y sus desvíos registrados), pero en Cumplimiento se computa solo 1 por día calendario y por estación de peaje.
+                 </p>`
+              : ''}
             ${data.fallasDetectadas > 0
               ? `<p style="margin-top:12px;padding:12px;border-radius:10px;background:#FEF3C7;color:#92400E;font-size:13.5px">
                   ⚠ Se detectaron <strong>${data.fallasDetectadas} falla${data.fallasDetectadas > 1 ? 's' : ''}</strong>. Fueron enviadas automáticamente a la bandeja de <strong>Desvíos Pendientes</strong> para que el Jefe de Estación complete la acción correctiva.

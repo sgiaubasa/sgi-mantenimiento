@@ -8,11 +8,25 @@ const { analyzeDocument } = require('../services/visionAnalysis')
 
 const TIPOS_PERMITIDOS = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/gif']
 
-// Parsea fechas YYYY-MM-DD como mediodía para evitar el desfase UTC-3
+// Parsea fechas YYYY-MM-DD como mediodía Argentina para evitar desfase UTC-3
 function parseDate(str) {
   if (!str) return null
-  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return new Date(str + 'T12:00:00')
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return new Date(str + 'T12:00:00-03:00')
   return new Date(str)
+}
+
+function parseStartOfDayAR(str) {
+  if (!str) return null
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return new Date(str + 'T00:00:00-03:00')
+  return new Date(str)
+}
+
+function parseEndOfDayAR(str) {
+  if (!str) return null
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return new Date(str + 'T23:59:59.999-03:00')
+  const h = new Date(str)
+  h.setHours(23, 59, 59, 999)
+  return h
 }
 
 // Corrige el encoding del nombre de archivo.
@@ -580,21 +594,23 @@ router.get('/', authMW, async (req, res) => {
       filter.estacion = estacion;
     }
 
-    // Rango de fechas por campo fecha (igual que KPIs)
+    // Rango de fechas por campo fecha en día calendario Argentina (igual que Cumplimiento)
     if (desde || hasta) {
       filter.fecha = {}
-      if (desde) filter.fecha.$gte = parseDate(desde)
-      if (hasta) {
-        // hasta inclusive: llegar al fin del día
-        const h = parseDate(hasta)
-        h.setHours(23, 59, 59, 999)
-        filter.fecha.$lte = h
-      }
+      if (desde) filter.fecha.$gte = parseStartOfDayAR(desde)
+      if (hasta) filter.fecha.$lte = parseEndOfDayAR(hasta)
     }
 
-    // Tipo: 'manual' → archivoNombre = 'Verificación manual', 'ia' → el resto
+    // Tipo: 'manual' → Verificación manual, 'formulario' → Formulario digital, 'ia' → el resto
     if (tipo === 'manual') filter.archivoNombre = 'Verificación manual'
-    else if (tipo === 'ia') filter.archivoNombre = { $ne: 'Verificación manual' }
+    else if (tipo === 'formulario') filter.archivoNombre = /^Formulario digital:/
+    else if (tipo === 'ia') {
+      filter.$and = [
+        ...(filter.$and || []),
+        { archivoNombre: { $ne: 'Verificación manual' } },
+        { archivoNombre: { $not: /^Formulario digital:/ } }
+      ]
+    }
 
     // Fallas
     if (fallas === 'si') filter.tieneFallas = true
@@ -617,9 +633,10 @@ router.get('/', authMW, async (req, res) => {
       ]
     }
 
+    const hayFiltros = Boolean(estacion || desde || hasta || tipo || fallas || prefix)
     const inspecciones = await Inspeccion.find(filter)
       .sort({ fecha: -1, createdAt: -1 })
-      .limit(100)
+      .limit(hayFiltros ? 500 : 200)
       .select('-evidenciaData -evidencias.data')
       .populate('desviosGenerados', 'estado codigoEquipo')
     res.json(inspecciones)

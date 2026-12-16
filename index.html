@@ -563,6 +563,7 @@
                                     <select id="repo-tipo" class="repo-select" onchange="loadRepositorio()">
                                         <option value="">Todos</option>
                                         <option value="manual">✏ Manual</option>
+                                        <option value="formulario">📋 Formulario</option>
                                         <option value="ia">🤖 IA</option>
                                     </select>
                                 </div>
@@ -1389,6 +1390,12 @@
                         </label>
                     </div>
 
+                    <div class="form-group">
+                        <label class="check-item" style="display:inline-flex;align-items:center;gap:8px;cursor:pointer">
+                            <input type="checkbox" id="fm-uno-por-dia"> Computar máximo 1 registro por día calendario y por estación de peaje en Cumplimiento (en Orden y Limpieza aplica automáticamente)
+                        </label>
+                    </div>
+
                     <!-- Secciones del formulario -->
                     <div style="border-top:1px solid #E0E5F2;padding-top:12px">
                         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
@@ -1557,6 +1564,6 @@
         </div>
     </div>
 
-    <script src="app.js?v=5"></script>
+    <script src="app.js?v=6"></script>
 </body>
 </html>

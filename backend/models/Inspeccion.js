@@ -19,6 +19,7 @@ const inspeccionSchema = new Schema({
   operador:              String,
   fecha:                 { type: Date, default: Date.now },
   planItemId:            { type: Schema.Types.ObjectId, ref: 'ItemPlan' },
+  formularioId:          { type: Schema.Types.ObjectId, ref: 'Formulario', default: null },
   archivoNombre:         String,
   archivoMimeType:       String,
   equipos:               [equipoSchema],

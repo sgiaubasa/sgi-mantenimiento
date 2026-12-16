@@ -18,8 +18,24 @@ const upload = multer({
 
 function parseDate(str) {
   if (!str) return new Date()
-  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return new Date(str + 'T12:00:00')
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return new Date(str + 'T12:00:00-03:00')
   return new Date(str)
+}
+
+function normStr(s) {
+  return String(s || '')
+    .toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function esNombreOrdenYLimpieza(s) {
+  return /orden\s*y\s*limpieza/i.test(normStr(s))
+}
+
+function fechaArgentinaYMD(date) {
+  return new Date(date).toLocaleDateString('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' })
 }
 
 function fixNombre(str) {
@@ -167,10 +183,61 @@ router.post('/public/:slug/responder', async (req, res) => {
       ? estacionElegida
       : form.estacion
 
-    // Obtener tareas del ItemPlan vinculado para que sume correctamente en Cumplimiento
+    const fechaObj = parseDate(fecha)
+    const ymdFecha = fechaArgentinaYMD(fechaObj)
+    const anioFecha = Number(ymdFecha.slice(0, 4))
+
+    // Obtener el ItemPlan vinculado correspondiente a la estación final y año
+    // (soporta formularios multipunto donde el supervisor elige la estación de peaje)
     let planItem = null
     if (form.planItemId) {
-      planItem = await ItemPlan.findById(form.planItemId).lean()
+      const baseItem = await ItemPlan.findById(form.planItemId).lean()
+      if (baseItem) {
+        if (baseItem.estacion === estacionFinal && baseItem.anio === anioFecha && baseItem.activo) {
+          planItem = baseItem
+        } else {
+          const candidatos = await ItemPlan.find({ estacion: estacionFinal, anio: anioFecha, activo: true }).lean()
+          const basePfx = (baseItem.codigoPrefix || '').trim().toUpperCase()
+          const baseEqNorm = normStr(baseItem.equipo)
+          planItem =
+            (basePfx && candidatos.find(c => (c.codigoPrefix || '').trim().toUpperCase() === basePfx)) ||
+            candidatos.find(c => normStr(c.equipo) === baseEqNorm) ||
+            baseItem
+        }
+      }
+    } else {
+      const candidatos = await ItemPlan.find({ estacion: estacionFinal, anio: anioFecha, activo: true }).lean()
+      const formTitNorm = normStr(form.titulo)
+      planItem =
+        candidatos.find(c => normStr(c.equipo) === formTitNorm) ||
+        (esNombreOrdenYLimpieza(form.titulo) ? candidatos.find(c => esNombreOrdenYLimpieza(c.equipo)) : null) ||
+        null
+    }
+
+    const esUnoPorDia =
+      Boolean(form.unoPorDiaPorEstacion) ||
+      esNombreOrdenYLimpieza(form.titulo) ||
+      esNombreOrdenYLimpieza(planItem?.equipo)
+
+    let yaComputadoHoy = false
+    if (esUnoPorDia) {
+      const inicioDia = new Date(`${ymdFecha}T00:00:00-03:00`)
+      const finDia    = new Date(`${ymdFecha}T23:59:59.999-03:00`)
+      const existentesHoy = await Inspeccion.find({
+        estacion: estacionFinal,
+        fecha: { $gte: inicioDia, $lte: finDia }
+      }).select('archivoNombre formularioId planItemId equipos.descripcion').lean()
+
+      const esOrden = esNombreOrdenYLimpieza(form.titulo) || esNombreOrdenYLimpieza(planItem?.equipo)
+      yaComputadoHoy = existentesHoy.some(ex => {
+        if (ex.formularioId && String(ex.formularioId) === String(form._id)) return true
+        if (ex.archivoNombre === `Formulario digital: ${form.titulo}`) return true
+        if (esOrden && (
+          esNombreOrdenYLimpieza(ex.archivoNombre) ||
+          (ex.equipos || []).some(eq => esNombreOrdenYLimpieza(eq.descripcion))
+        )) return true
+        return false
+      })
     }
 
     const equipos = []
@@ -249,6 +316,7 @@ router.post('/public/:slug/responder', async (req, res) => {
     }
 
     const tieneFallas = desviosACrear.length > 0
+    if (tareasSet.size === 0 && form.titulo) tareasSet.add(form.titulo)
 
     // Generar documento HTML imprimible como evidencia auditable en Repositorio
     const evidenciaHtml = generarEvidenciaHtml({
@@ -266,9 +334,10 @@ router.post('/public/:slug/responder', async (req, res) => {
     // 1. Registrar la Inspección para que figure como REALIZADO en el Plan de Mantenimiento
     const insp = await Inspeccion.create({
       estacion:               estacionFinal,
-      planItemId:             form.planItemId || null,
+      planItemId:             planItem?._id || form.planItemId || null,
+      formularioId:           form._id,
       operador:               `${nombre.trim()} (${email.trim()})`,
-      fecha:                  parseDate(fecha),
+      fecha:                  fechaObj,
       archivoNombre:          `Formulario digital: ${form.titulo}`,
       equipos,
       tieneFallas,
@@ -312,7 +381,8 @@ router.post('/public/:slug/responder', async (req, res) => {
       ok:               true,
       inspeccionId:     insp._id,
       totalEquipos:     equipos.length,
-      fallasDetectadas: idsDesvios.length
+      fallasDetectadas: idsDesvios.length,
+      yaComputadoHoy
     })
   } catch (e) {
     res.status(400).json({ error: e.message })
@@ -372,7 +442,7 @@ router.post('/', authMW, upload.array('imagenesApoyo', 10), async (req, res) => 
       try { body = JSON.parse(req.body.datos) } catch { return res.status(400).json({ error: 'JSON inválido en datos' }) }
     }
 
-    const { titulo, codigoRegistro, descripcion, estacion, permitirElegirEstacion, opcionesEstacion, planItemId, secciones, titulosImagenes = [] } = body
+    const { titulo, codigoRegistro, descripcion, estacion, permitirElegirEstacion, opcionesEstacion, unoPorDiaPorEstacion, planItemId, secciones, titulosImagenes = [] } = body
     if (!titulo?.trim() || !estacion) {
       return res.status(400).json({ error: 'Título y estación/sector son obligatorios' })
     }
@@ -398,6 +468,7 @@ router.post('/', authMW, upload.array('imagenesApoyo', 10), async (req, res) => 
       estacion,
       permitirElegirEstacion: Boolean(permitirElegirEstacion),
       opcionesEstacion:       Array.isArray(opcionesEstacion) ? opcionesEstacion : [],
+      unoPorDiaPorEstacion:   Boolean(unoPorDiaPorEstacion),
       planItemId:             planItemId || null,
       secciones,
       imagenesApoyo,
@@ -426,7 +497,7 @@ router.put('/:id', authMW, upload.array('imagenesApoyo', 10), async (req, res) =
       try { body = JSON.parse(req.body.datos) } catch { return res.status(400).json({ error: 'JSON inválido en datos' }) }
     }
 
-    const { titulo, codigoRegistro, descripcion, estacion, permitirElegirEstacion, opcionesEstacion, planItemId, secciones, activo, mantenerImagenesIds, titulosImagenes = [] } = body
+    const { titulo, codigoRegistro, descripcion, estacion, permitirElegirEstacion, opcionesEstacion, unoPorDiaPorEstacion, planItemId, secciones, activo, mantenerImagenesIds, titulosImagenes = [] } = body
 
     if (estacion && esRestringido(req.usuario) && !(req.usuario.estaciones || []).includes(estacion)) {
       return res.status(403).json({ error: 'Sin permiso para el sector seleccionado' })
@@ -438,6 +509,7 @@ router.put('/:id', authMW, upload.array('imagenesApoyo', 10), async (req, res) =
     if (estacion)                       form.estacion               = estacion
     if (permitirElegirEstacion !== undefined) form.permitirElegirEstacion = Boolean(permitirElegirEstacion)
     if (Array.isArray(opcionesEstacion)) form.opcionesEstacion      = opcionesEstacion
+    if (unoPorDiaPorEstacion !== undefined) form.unoPorDiaPorEstacion = Boolean(unoPorDiaPorEstacion)
     if (planItemId !== undefined)       form.planItemId             = planItemId || null
     if (Array.isArray(secciones))       form.secciones              = secciones
     if (activo !== undefined)           form.activo                 = Boolean(activo)

@@ -1,7 +1,14 @@
 const Groq     = require('groq-sdk')
 const pdfParse = require('pdf-parse')
 
-const groq = new Groq({ apiKey: process.env.GROQ_API_KEY })
+let _groq = null
+function getGroq() {
+  if (!process.env.GROQ_API_KEY) {
+    throw new Error('GROQ_API_KEY no está configurada en el servidor (.env).')
+  }
+  if (!_groq) _groq = new Groq({ apiKey: process.env.GROQ_API_KEY })
+  return _groq
+}
 
 const VISION_MODEL = 'meta-llama/llama-4-scout-17b-16e-instruct'
 const TEXT_MODEL   = 'llama-3.3-70b-versatile'
@@ -47,7 +54,7 @@ function parseRespuesta(raw) {
 
 async function analyzeImageGroq(fileBuffer, mimeType) {
   const base64 = fileBuffer.toString('base64')
-  const resp = await groq.chat.completions.create({
+  const resp = await getGroq().chat.completions.create({
     model: VISION_MODEL,
     messages: [{ role: 'user', content: [
       { type: 'image_url', image_url: { url: `data:${mimeType};base64,${base64}` } },
@@ -60,7 +67,7 @@ async function analyzeImageGroq(fileBuffer, mimeType) {
 }
 
 async function analyzeTextGroq(text) {
-  const resp = await groq.chat.completions.create({
+  const resp = await getGroq().chat.completions.create({
     model: TEXT_MODEL,
     messages: [{ role: 'user',
       content: `${PROMPT_BASE}\n\nContenido del documento:\n\`\`\`\n${text.slice(0, 12000)}\n\`\`\``

@@ -29,6 +29,7 @@ const formularioSchema = new Schema({
   estacion:        { type: String, required: true },
   permitirElegirEstacion: { type: Boolean, default: false },
   opcionesEstacion: [String],
+  unoPorDiaPorEstacion: { type: Boolean, default: false },
   planItemId:      { type: Schema.Types.ObjectId, ref: 'ItemPlan', default: null },
   secciones:       [seccionSchema],
   imagenesApoyo:   [imagenApoyoSchema],
