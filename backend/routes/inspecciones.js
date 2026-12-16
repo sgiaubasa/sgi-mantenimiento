@@ -636,6 +636,7 @@ router.get('/', authMW, async (req, res) => {
     const hayFiltros = Boolean(estacion || desde || hasta || tipo || fallas || prefix)
     const inspecciones = await Inspeccion.find(filter)
       .sort({ fecha: -1, createdAt: -1 })
+      .allowDiskUse(true)
       .limit(hayFiltros ? 500 : 200)
       .select('-evidenciaData -evidencias.data')
       .populate('desviosGenerados', 'estado codigoEquipo')

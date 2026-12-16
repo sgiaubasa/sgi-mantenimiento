@@ -410,6 +410,7 @@ router.get('/', authMW, async (req, res) => {
       .select('-imagenesApoyo.data')
       .populate('planItemId', 'equipo codigoPrefix estacion')
       .sort({ createdAt: -1 })
+      .allowDiskUse(true)
       .lean()
     res.json(forms)
   } catch (e) {

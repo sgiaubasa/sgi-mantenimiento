@@ -36,4 +36,7 @@ const inspeccionSchema = new Schema({
   evidencias:             [evidenciaSchema]
 }, { timestamps: true })
 
+inspeccionSchema.index({ fecha: -1, createdAt: -1 })
+inspeccionSchema.index({ estacion: 1, fecha: -1, createdAt: -1 })
+
 module.exports = mongoose.model('Inspeccion', inspeccionSchema)

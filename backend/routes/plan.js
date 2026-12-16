@@ -118,7 +118,7 @@ async function calcularCumplimiento({ anio, estacion, usuario, incluirRegistros 
   const filtroInsp = { fecha: { $gte: desde, $lt: hasta } }
   if (filtroEstacion) filtroInsp.estacion = filtroEstacion
 
-  let inspQuery = Inspeccion.find(filtroInsp).sort({ fecha: 1, createdAt: 1 })
+  let inspQuery = Inspeccion.find(filtroInsp).sort({ fecha: 1, createdAt: 1 }).allowDiskUse(true)
   if (incluirRegistros) {
     inspQuery = inspQuery
       .select('estacion fecha createdAt planItemId formularioId archivoNombre operador equipos tieneFallas tareasVerificadas desviosGenerados evidenciaNombre evidencias.nombre')
