@@ -120,7 +120,7 @@ function iniciarDashboard() {
   document.querySelectorAll('.nav-item[data-target]').forEach(el => {
     const target = el.getAttribute('data-target')
     if (soloVias) {
-      el.style.display = target === 'view-indisposiciones' ? 'flex' : 'none'
+      el.style.display = (target === 'view-indisposiciones' || target === 'view-desvios') ? 'flex' : 'none'
     } else if (el.classList.contains('admin-only')) {
       el.style.display = usuarioActual.rol === 'admin' ? 'flex' : 'none'
     } else {
@@ -130,9 +130,10 @@ function iniciarDashboard() {
 
   aplicarFiltroEstaciones()
   if (soloVias) {
-    // Abrir directamente la solapa Indisposición de Vías
+    // Abrir directamente la solapa Indisposición de Vías y cargar badge de desvíos pendientes
     const navInd = document.querySelector('.nav-item[data-target="view-indisposiciones"]')
     if (navInd) navInd.click()
+    loadBadgePendientes()
   } else {
     inicializarCharts()
     loadResumen()
@@ -920,7 +921,8 @@ async function loadDesviosPendientes() {
     desvios.forEach(d => { desviosPendientesCache[d._id] = d })
     setText('kpi-desvios-abiertos', desvios.length)
     const badge = document.getElementById('badge-pendientes')
-    if (badge && !estacion) { badge.textContent = desvios.length; badge.style.display = desvios.length > 0 ? 'inline-flex' : 'none' }
+    const esVistaCompleta = !estacion || (usuarioActual?.rol !== 'admin' && (usuarioActual?.estaciones || []).length === 1)
+    if (badge && esVistaCompleta) { badge.textContent = desvios.length; badge.style.display = desvios.length > 0 ? 'inline-flex' : 'none' }
     if (!desvios.length) {
       lista.innerHTML = `<div class="empty-state-card"><span style="font-size:2rem">✓</span><p>No hay desvíos pendientes.</p></div>`
       return
@@ -1036,7 +1038,7 @@ document.getElementById('form-cerrar-desvio')?.addEventListener('submit', async 
     })
     showNotification('Desvío cerrado exitosamente.')
     document.getElementById('modal-cerrar-desvio').style.display = 'none'
-    loadDesviosPendientes(); loadKpis()
+    loadDesviosPendientes(); loadHistorialDesvios(); loadKpis()
   } catch (err) { showNotification('Error: ' + err.message, 'error') }
 })
 
@@ -2715,6 +2717,17 @@ function formatDuracionMin(min) {
   const m = min % 60
   if (h === 0) return `${m} min`
   return `${h}h ${String(m).padStart(2, '0')}m`
+}
+
+async function loadBadgePendientes() {
+  try {
+    const desvios = await apiFetch('/desvios/pendientes')
+    const badge = document.getElementById('badge-pendientes')
+    if (badge && Array.isArray(desvios)) {
+      badge.textContent = desvios.length
+      badge.style.display = desvios.length > 0 ? 'inline-flex' : 'none'
+    }
+  } catch (_) {}
 }
 
 async function loadBadgeIndisposiciones() {

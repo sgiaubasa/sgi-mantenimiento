@@ -132,7 +132,7 @@ router.put('/:id/completar', authMW, async (req, res) => {
     if (req.usuario.rol !== 'admin' && !(req.usuario.estaciones || []).includes('Todas')) {
       const allowed   = req.usuario.estaciones || []
       const estOrigen = desvio.idInspeccionOrigen?.estacion
-      if (estOrigen && !allowed.includes(estOrigen)) {
+      if (!estOrigen || !allowed.includes(estOrigen)) {
         return res.status(403).json({ error: 'No tenés permiso para gestionar desvíos de este sector' })
       }
     }
@@ -164,7 +164,7 @@ router.put('/:id/cerrar', authMW, async (req, res) => {
     if (req.usuario.rol !== 'admin' && !(req.usuario.estaciones || []).includes('Todas')) {
       const allowed = req.usuario.estaciones || []
       const estOrigen = desvio.idInspeccionOrigen?.estacion
-      if (estOrigen && !allowed.includes(estOrigen)) {
+      if (!estOrigen || !allowed.includes(estOrigen)) {
         return res.status(403).json({ error: 'No tenés permiso para cerrar desvíos de este sector' })
       }
     }
