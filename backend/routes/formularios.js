@@ -40,7 +40,13 @@ function fechaArgentinaYMD(date) {
 
 function fixNombre(str) {
   if (!str) return ''
-  try { return Buffer.from(str, 'latin1').toString('utf8') } catch { return str }
+  try {
+    const fixed = Buffer.from(str, 'latin1').toString('utf8')
+    if (fixed.includes('\uFFFD')) return str
+    return fixed
+  } catch {
+    return str
+  }
 }
 
 function crearSlug(titulo) {

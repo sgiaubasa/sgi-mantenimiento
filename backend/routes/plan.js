@@ -687,7 +687,9 @@ router.put('/:id', authMW, async (req, res) => {
       return res.status(201).json(nuevoItem)
     }
 
-    const item = await ItemPlan.findByIdAndUpdate(req.params.id, { periodicidad, ...resto }, { new: true })
+    const updateData = { ...resto }
+    if (periodicidad !== undefined) updateData.periodicidad = periodicidad
+    const item = await ItemPlan.findByIdAndUpdate(req.params.id, updateData, { new: true, runValidators: true })
     res.json(item)
   } catch (e) { res.status(400).json({ error: e.message }) }
 })

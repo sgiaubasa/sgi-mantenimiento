@@ -5,7 +5,7 @@ const Inspeccion = require('../models/Inspeccion')
 
 function parseDate(str) {
   if (!str) return null
-  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return new Date(str + 'T12:00:00')
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return new Date(str + 'T12:00:00-03:00')
   return new Date(str)
 }
 
@@ -49,11 +49,13 @@ router.get('/', authMW, async (req, res) => {
     const filtroInsp = {}
     if (desdeParam) {
       const [y, m] = desdeParam.split('-').map(Number)
-      filtroInsp.$gte = new Date(y, m - 1, 1)
+      filtroInsp.$gte = new Date(`${y}-${String(m).padStart(2, '0')}-01T00:00:00-03:00`)
     }
     if (hastaParam) {
       const [y, m] = hastaParam.split('-').map(Number)
-      filtroInsp.$lt = new Date(y, m, 1)
+      const nextY = m === 12 ? y + 1 : y
+      const nextM = m === 12 ? 1 : m + 1
+      filtroInsp.$lt = new Date(`${nextY}-${String(nextM).padStart(2, '0')}-01T00:00:00-03:00`)
     }
 
     const filtroFechaInsp = {}

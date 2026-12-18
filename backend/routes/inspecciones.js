@@ -38,7 +38,7 @@ function fixNombre(str) {
   if (!str) return str
   try {
     const fixed = Buffer.from(str, 'latin1').toString('utf8')
-    // Verificar que la conversión mejoró el string (tiene menos caracteres raros)
+    if (fixed.includes('\uFFFD')) return str
     return fixed
   } catch {
     return str
@@ -180,9 +180,10 @@ router.post('/', authMW, upload.fields([{ name: 'archivos', maxCount: 10 }, { na
       tieneFallas,
       tareasVerificadas:     analisis.tareasVerificadas || [],
       observacionesGenerales: analisis.observacionesGenerales || null,
+      usuarioId:             req.usuario._id,
       evidenciaNombre:       fixNombre(evArchivo.originalname),
       evidenciaMimeType:     evArchivo.mimetype,
-      evidenciaData:         evArchivo.buffer,
+      evidenciaData:         archivoEv ? archivoEv.buffer : null,
       evidencias
     })
     await insp.save()
@@ -309,16 +310,22 @@ router.post('/manual', authMW, upload.single('evidencia'), async (req, res) => {
 router.get('/kpis', authMW, async (req, res) => {
   try {
     const { estacion, desde: desdeParam, hasta: hastaParam } = req.query
-    const now = new Date()
+    const nowAR = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' })
+    const [nowY, nowM] = nowAR.split('-').map(Number)
 
-    const parseMes = (str, defaultDate) => {
-      if (!str) return defaultDate
+    const parseMesInicioAR = (str, defY, defM) => {
+      if (!str) return new Date(`${defY}-${String(defM).padStart(2, '0')}-01T00:00:00-03:00`)
       const [y, m] = str.split('-').map(Number)
-      return new Date(y, m - 1, 1)
+      return new Date(`${y}-${String(m).padStart(2, '0')}-01T00:00:00-03:00`)
     }
-    const desde = parseMes(desdeParam, new Date(now.getFullYear(), now.getMonth(), 1))
-    const hastaBase = parseMes(hastaParam, new Date(now.getFullYear(), now.getMonth(), 1))
-    const hasta = new Date(hastaBase.getFullYear(), hastaBase.getMonth() + 1, 1)
+    const parseMesSiguienteAR = (str, defY, defM) => {
+      const [y, m] = str ? str.split('-').map(Number) : [defY, defM]
+      const nextY = m === 12 ? y + 1 : y
+      const nextM = m === 12 ? 1 : m + 1
+      return new Date(`${nextY}-${String(nextM).padStart(2, '0')}-01T00:00:00-03:00`)
+    }
+    const desde = parseMesInicioAR(desdeParam, nowY, nowM)
+    const hasta = parseMesSiguienteAR(hastaParam, nowY, nowM)
 
     // Filtro por FECHA de verificación (campo fecha), no por fecha de carga
     const filtroFechaInsp = { fecha: { $gte: desde, $lt: hasta } }
@@ -327,7 +334,13 @@ router.get('/kpis', authMW, async (req, res) => {
     if (req.usuario.rol !== 'admin' && !(req.usuario.estaciones || []).includes('Todas')) {
       const allowed = req.usuario.estaciones || [];
       if (estacion && !allowed.includes(estacion)) {
-        return res.json({ labels: [], inspecciones: [], fallas: [], disponibilidad: 100, metas: { insp: 0, fallas: 0 }, indicadoresTabla: [], notas: [] });
+        return res.json({
+          totalMes: 0, conFallasMes: 0,
+          pendientes: 0, cerradosMes: 0,
+          itemsConformes: 0, itemsTotal: 0, disponibilidad: null,
+          desviosPreviosPendientes: 0, semanasHeredadas: 0,
+          desviosDetectadosMes: 0, eficaciaDesvios: null
+        });
       }
       filtroInsp.estacion = estacion ? estacion : { $in: allowed };
     } else if (estacion) {
@@ -543,6 +556,7 @@ router.delete('/:id', authMW, async (req, res) => {
   try {
     const insp = await Inspeccion.findByIdAndDelete(req.params.id)
     if (!insp) return res.status(404).json({ error: 'Inspección no encontrada' })
+    await Desvio.deleteMany({ idInspeccionOrigen: insp._id })
     res.json({ ok: true })
   } catch (e) {
     res.status(500).json({ error: e.message })
@@ -566,14 +580,14 @@ router.get('/:id/evidencia', authMW, async (req, res) => {
     if (insp.evidencias?.length > 0) {
       const ev = insp.evidencias[idx] || insp.evidencias[0]
       if (!ev?.data) return res.status(404).json({ error: 'Sin evidencia' })
-      res.set('Content-Type', ev.mimeType)
-      res.set('Content-Disposition', `inline; filename="${encodeURIComponent(ev.nombre)}"`)
+      res.set('Content-Type', ev.mimeType || 'application/octet-stream')
+      res.set('Content-Disposition', `inline; filename="${encodeURIComponent(ev.nombre || 'evidencia')}"`)
       return res.send(ev.data)
     }
     // Fallback: compatibilidad con inspecciones antiguas
     if (!insp.evidenciaData) return res.status(404).json({ error: 'Sin evidencia registrada' })
-    res.set('Content-Type', insp.evidenciaMimeType)
-    res.set('Content-Disposition', `inline; filename="${encodeURIComponent(insp.evidenciaNombre)}"`)
+    res.set('Content-Type', insp.evidenciaMimeType || 'application/octet-stream')
+    res.set('Content-Disposition', `inline; filename="${encodeURIComponent(insp.evidenciaNombre || 'evidencia')}"`)
     res.send(insp.evidenciaData)
   } catch (e) {
     res.status(500).json({ error: e.message })

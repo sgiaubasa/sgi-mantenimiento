@@ -1,5 +1,5 @@
-const Groq     = require('groq-sdk')
-const pdfParse = require('pdf-parse')
+const Groq         = require('groq-sdk')
+const { PDFParse } = require('pdf-parse')
 
 let _groq = null
 function getGroq() {
@@ -46,8 +46,18 @@ Reglas:
 - No inventes datos que no estén en el documento`
 
 function parseRespuesta(raw) {
-  const clean = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim()
-  const parsed = JSON.parse(clean)
+  const clean = String(raw || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim()
+  let parsed
+  try {
+    parsed = JSON.parse(clean)
+  } catch {
+    const start = clean.indexOf('{')
+    const end   = clean.lastIndexOf('}')
+    if (start === -1 || end === -1 || end <= start) {
+      throw new Error('La IA no devolvió un JSON válido.')
+    }
+    parsed = JSON.parse(clean.slice(start, end + 1))
+  }
   if (!Array.isArray(parsed.equipos)) parsed.equipos = []
   return parsed
 }
@@ -82,8 +92,9 @@ async function analyzeDocument(fileBuffer, mimeType) {
   // ── PDFs ──────────────────────────────────────────────────────────────────
   if (mimeType === 'application/pdf') {
     // 1. Intentar extraer texto (PDFs digitales)
+    const parser = new PDFParse({ data: fileBuffer })
     try {
-      const data  = await pdfParse(fileBuffer)
+      const data  = await parser.getText()
       const texto = data.text?.trim() || ''
       if (texto.length > 100) {
         console.log(`[IA] PDF digital (${texto.length} chars) → Groq texto`)
@@ -91,6 +102,8 @@ async function analyzeDocument(fileBuffer, mimeType) {
       }
     } catch (e) {
       console.log('[IA] pdf-parse error:', e.message)
+    } finally {
+      await parser.destroy().catch(() => {})
     }
 
     // 2. PDF escaneado → no se puede procesar sin texto

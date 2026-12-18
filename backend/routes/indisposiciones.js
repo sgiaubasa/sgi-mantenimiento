@@ -34,11 +34,13 @@ router.get('/', authMW, async (req, res) => {
       filtro.fechaInicio = {}
       if (desde) {
         const [y, m] = desde.split('-').map(Number)
-        filtro.fechaInicio.$gte = new Date(y, m - 1, 1)
+        filtro.fechaInicio.$gte = new Date(`${y}-${String(m).padStart(2, '0')}-01T00:00:00-03:00`)
       }
       if (hasta) {
         const [y, m] = hasta.split('-').map(Number)
-        filtro.fechaInicio.$lt = new Date(y, m, 1)
+        const nextY = m === 12 ? y + 1 : y
+        const nextM = m === 12 ? 1 : m + 1
+        filtro.fechaInicio.$lt = new Date(`${nextY}-${String(nextM).padStart(2, '0')}-01T00:00:00-03:00`)
       }
     }
 

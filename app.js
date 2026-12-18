@@ -26,7 +26,10 @@ async function apiFetch(path, options = {}) {
     ...options,
     headers: { ...getHeaders(), ...(options.headers || {}) }
   })
-  if (res.status === 401) { cerrarSesion(); return }
+  if (res.status === 401) {
+    cerrarSesion()
+    throw new Error('Sesión expirada. Volvé a iniciar sesión.')
+  }
   if (!res.ok) {
     const data = await res.json().catch(() => ({}))
     throw new Error(data.error || `Error ${res.status}`)
@@ -39,7 +42,10 @@ async function apiFormFetch(path, formData) {
   const t = getToken()
   if (t) headers['Authorization'] = `Bearer ${t}`
   const res = await fetch(API_URL + path, { method: 'POST', headers, body: formData })
-  if (res.status === 401) { cerrarSesion(); return }
+  if (res.status === 401) {
+    cerrarSesion()
+    throw new Error('Sesión expirada. Volvé a iniciar sesión.')
+  }
   if (!res.ok) {
     const data = await res.json().catch(() => ({}))
     throw new Error(data.error || `Error ${res.status}`)
@@ -136,7 +142,12 @@ function iniciarDashboard() {
     loadBadgePendientes()
   } else {
     inicializarCharts()
-    loadResumen()
+    const navResumen = document.querySelector('.nav-item[data-target="view-resumen"]')
+    if (navResumen) {
+      navResumen.click()
+    } else {
+      loadResumen()
+    }
     loadBadgeIndisposiciones()
   }
 }
@@ -2196,7 +2207,7 @@ async function verEvidencia(id, count) {
     const total = count || 1
 
     if (total === 1) {
-      const res = await fetch(`/api/inspecciones/${id}/evidencia?idx=0`, { headers: { Authorization: `Bearer ${token}` } })
+      const res = await fetch(`${API_URL}/inspecciones/${id}/evidencia?idx=0`, { headers: { Authorization: `Bearer ${token}` } })
       if (!res.ok) { showNotification('Esta verificación no tiene evidencia adjunta.', 'error'); return }
       window.open(URL.createObjectURL(await res.blob()), '_blank')
       return
@@ -2205,7 +2216,7 @@ async function verEvidencia(id, count) {
     // Múltiples imágenes: abrimos UNA pestaña con galería
     const blobs = []
     for (let idx = 0; idx < total; idx++) {
-      const res = await fetch(`/api/inspecciones/${id}/evidencia?idx=${idx}`, { headers: { Authorization: `Bearer ${token}` } })
+      const res = await fetch(`${API_URL}/inspecciones/${id}/evidencia?idx=${idx}`, { headers: { Authorization: `Bearer ${token}` } })
       if (!res.ok) break
       blobs.push(await res.blob())
     }
@@ -2660,6 +2671,10 @@ document.getElementById('form-builder')?.addEventListener('submit', async e => {
     const url    = id ? `${API_URL}/formularios/${id}` : `${API_URL}/formularios`
     const method = id ? 'PUT' : 'POST'
     const res    = await fetch(url, { method, headers, body: fd })
+    if (res.status === 401) {
+      cerrarSesion()
+      throw new Error('Sesión expirada. Volvé a iniciar sesión.')
+    }
     const out    = await res.json().catch(() => ({}))
     if (!res.ok) throw new Error(out.error || `Error ${res.status}`)
 
