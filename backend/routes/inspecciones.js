@@ -4,7 +4,9 @@ const authMW     = require('../middleware/auth')
 const Inspeccion = require('../models/Inspeccion')
 const Desvio     = require('../models/Desvio')
 const ItemPlan   = require('../models/ItemPlan')
+const Formulario = require('../models/Formulario')
 const { analyzeDocument } = require('../services/visionAnalysis')
+const { reconstruirEvidenciaFormularioHtml } = require('../services/evidenciaHtml')
 
 const TIPOS_PERMITIDOS = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/gif']
 
@@ -567,7 +569,8 @@ router.delete('/:id', authMW, async (req, res) => {
 router.get('/:id/evidencia', authMW, async (req, res) => {
   try {
     const insp = await Inspeccion.findById(req.params.id)
-      .select('estacion evidenciaData evidenciaMimeType evidenciaNombre evidencias')
+      .select('estacion fecha createdAt operador planItemId formularioId archivoNombre equipos tareasVerificadas observacionesGenerales evidenciaData evidenciaMimeType evidenciaNombre evidencias')
+      .lean()
     if (!insp) return res.status(404).json({ error: 'Inspección no encontrada' })
     if (req.usuario.rol !== 'admin' && !(req.usuario.estaciones || []).includes('Todas')) {
       if (!(req.usuario.estaciones || []).includes(insp.estacion)) {
@@ -586,6 +589,25 @@ router.get('/:id/evidencia', authMW, async (req, res) => {
     }
     // Fallback: compatibilidad con inspecciones antiguas
     if (!insp.evidenciaData) return res.status(404).json({ error: 'Sin evidencia registrada' })
+
+    // Si es evidencia HTML de un formulario digital en formato antiguo (sin desglose ítem por ítem),
+    // reconstruirla dinámicamente para que también muestre cada control por Cabina / Vía.
+    const isFormHtml = (insp.evidenciaMimeType || '').includes('text/html') &&
+      (insp.archivoNombre || '').startsWith('Formulario digital:')
+    if (isFormHtml) {
+      const rawHtml = Buffer.isBuffer(insp.evidenciaData)
+        ? insp.evidenciaData.toString('utf8')
+        : Buffer.from(insp.evidenciaData.buffer || insp.evidenciaData).toString('utf8')
+      if (!rawHtml.includes('ctrl-grid')) {
+        try {
+          const rebuilt = await reconstruirEvidenciaFormularioHtml(insp, { Formulario, ItemPlan })
+          res.set('Content-Type', 'text/html; charset=utf-8')
+          res.set('Content-Disposition', `inline; filename="${encodeURIComponent(insp.evidenciaNombre || 'evidencia.html')}"`)
+          return res.send(Buffer.from(rebuilt, 'utf8'))
+        } catch { /* fallback al HTML guardado si fallara la reconstrucción */ }
+      }
+    }
+
     res.set('Content-Type', insp.evidenciaMimeType || 'application/octet-stream')
     res.set('Content-Disposition', `inline; filename="${encodeURIComponent(insp.evidenciaNombre || 'evidencia')}"`)
     res.send(insp.evidenciaData)
