@@ -68,18 +68,91 @@ function escHtmlSrv(s) {
   return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')
 }
 
-function generarEvidenciaHtml({ form, estacionFinal, nombre, email, fecha, equipos, observaciones }) {
+function generarEvidenciaHtml({ form, estacionFinal, nombre, email, fecha, equipos, detalleSecciones = [], observaciones }) {
   const fechaFmt = parseDate(fecha).toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', year: 'numeric' })
   const okCount    = equipos.filter(e => e.estado === 'correcto').length
   const fallaCount = equipos.filter(e => e.estado === 'falla').length
-  const rows = equipos.map((e, idx) => `
-    <tr style="background:${e.estado === 'falla' ? '#FEF2F2' : (idx % 2 ? '#F8FAFC' : '#FFFFFF')}">
-      <td>${idx + 1}</td>
-      <td><strong>${escHtmlSrv(e.codigo)}</strong></td>
-      <td>${escHtmlSrv(e.descripcion || '')}</td>
-      <td style="text-align:center;font-weight:700;color:${e.estado === 'falla' ? '#DC2626' : '#16A34A'}">${e.estado === 'falla' ? '✕ FALLA' : '✓ OK'}</td>
-      <td>${escHtmlSrv(e.observacion || '—')}</td>
-    </tr>`).join('')
+
+  let controlesOk = 0
+  let controlesTotal = 0
+  for (const sec of detalleSecciones) {
+    if (sec.tipo === 'checklist') {
+      for (const u of (sec.unidades || [])) {
+        for (const it of (u.items || [])) {
+          controlesTotal++
+          if (it.ok) controlesOk++
+        }
+      }
+    } else if (sec.tipo === 'sino') {
+      for (const p of (sec.preguntas || [])) {
+        controlesTotal++
+        if (p.ok) controlesOk++
+      }
+    }
+  }
+
+  let bodyHtml = ''
+  if (detalleSecciones.length > 0) {
+    bodyHtml = detalleSecciones.map(sec => {
+      if (sec.tipo === 'checklist') {
+        const unitsHtml = (sec.unidades || []).map(u => {
+          const items = u.items || []
+          const okItems = items.filter(it => it.ok).length
+          const badge = u.ok
+            ? `<span class="badge-ok">✓ OK (${okItems}/${items.length})</span>`
+            : `<span class="badge-falla">✕ FALLA (${okItems}/${items.length} OK)</span>`
+          const itemsHtml = items.map((it, idx) => `
+            <div class="ctrl-item ${it.ok ? 'ctrl-ok' : 'ctrl-falla'}">
+              <span class="ctrl-name">${idx + 1}. ${escHtmlSrv(it.nombre)}</span>
+              <span class="${it.ok ? 'st-ok' : 'st-falla'}">${it.ok ? '✓ OK' : '✕ FALLA'}</span>
+            </div>`).join('')
+          return `
+            <div class="unit-card ${u.ok ? '' : 'unit-card-falla'}">
+              <div class="unit-head">
+                <strong>${escHtmlSrv(u.unidad)}</strong>
+                ${badge}
+              </div>
+              ${u.obs ? `<div class="unit-obs"><strong>Observación:</strong> ${escHtmlSrv(u.obs)}</div>` : ''}
+              <div class="ctrl-grid">${itemsHtml}</div>
+            </div>`
+        }).join('')
+        return `
+          <div class="sec-block">
+            <h2 class="sec-title">${escHtmlSrv(sec.titulo)} <span class="sec-count">(${(sec.unidades || []).length} unidades)</span></h2>
+            ${unitsHtml}
+          </div>`
+      }
+      const pRows = (sec.preguntas || []).map((p, idx) => `
+        <tr style="background:${p.ok ? (idx % 2 ? '#F8FAFC' : '#FFFFFF') : '#FEF2F2'}">
+          <td>${idx + 1}</td>
+          <td><strong>${escHtmlSrv(p.pregunta)}</strong></td>
+          <td style="text-align:center;font-weight:700;color:${p.ok ? '#16A34A' : '#DC2626'}">${p.ok ? '✓ SÍ' : '✕ NO'}</td>
+          <td>${escHtmlSrv(p.obs || '—')}</td>
+        </tr>`).join('')
+      return `
+        <div class="sec-block">
+          <h2 class="sec-title">${escHtmlSrv(sec.titulo)}</h2>
+          <table>
+            <thead><tr><th>#</th><th>Ítem / Pregunta</th><th style="text-align:center">Estado</th><th>Observación</th></tr></thead>
+            <tbody>${pRows}</tbody>
+          </table>
+        </div>`
+    }).join('')
+  } else {
+    const rows = equipos.map((e, idx) => `
+      <tr style="background:${e.estado === 'falla' ? '#FEF2F2' : (idx % 2 ? '#F8FAFC' : '#FFFFFF')}">
+        <td>${idx + 1}</td>
+        <td><strong>${escHtmlSrv(e.codigo)}</strong></td>
+        <td>${escHtmlSrv(e.descripcion || '')}</td>
+        <td style="text-align:center;font-weight:700;color:${e.estado === 'falla' ? '#DC2626' : '#16A34A'}">${e.estado === 'falla' ? '✕ FALLA' : '✓ OK'}</td>
+        <td>${escHtmlSrv(e.observacion || '—')}</td>
+      </tr>`).join('')
+    bodyHtml = `
+      <table>
+        <thead><tr><th>#</th><th>Unidad / Ítem</th><th>Sección</th><th style="text-align:center">Estado</th><th>Observación</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>`
+  }
 
   return `<!DOCTYPE html>
 <html lang="es">
@@ -88,11 +161,27 @@ function generarEvidenciaHtml({ form, estacionFinal, nombre, email, fecha, equip
   <title>Evidencia — ${escHtmlSrv(form.titulo)}</title>
   <style>
     body { font-family: Arial, sans-serif; color: #1B2559; margin: 24px; background: #F4F7FE; }
-    .sheet { max-width: 900px; margin: 0 auto; background: #fff; padding: 28px; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,.06); }
+    .sheet { max-width: 960px; margin: 0 auto; background: #fff; padding: 28px; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,.06); }
     .top { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #4318FF; padding-bottom: 14px; margin-bottom: 18px; }
     h1 { font-size: 20px; margin: 0 0 4px; }
     .sub { font-size: 12px; color: #64748B; font-style: italic; }
-    .meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px; margin-bottom: 18px; font-size: 13px; }
+    .meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px; margin-bottom: 18px; font-size: 13px; }
+    .sec-block { margin-top: 18px; }
+    .sec-title { font-size: 15px; color: #1B2559; border-left: 4px solid #4318FF; padding-left: 10px; margin: 0 0 12px; }
+    .sec-count { font-size: 12px; font-weight: 400; color: #64748B; }
+    .unit-card { border: 1px solid #CBD5E1; border-radius: 8px; margin-bottom: 12px; overflow: hidden; break-inside: avoid; page-break-inside: avoid; }
+    .unit-card-falla { border-color: #FCA5A5; }
+    .unit-head { display: flex; justify-content: space-between; align-items: center; background: #F1F5F9; padding: 8px 12px; font-size: 13.5px; border-bottom: 1px solid #E2E8F0; }
+    .unit-card-falla .unit-head { background: #FEF2F2; border-bottom-color: #FECACA; }
+    .badge-ok { background: #DCFCE7; color: #166534; font-size: 11.5px; font-weight: 700; padding: 2px 9px; border-radius: 999px; }
+    .badge-falla { background: #FEE2E2; color: #B91C1C; font-size: 11.5px; font-weight: 700; padding: 2px 9px; border-radius: 999px; }
+    .unit-obs { padding: 6px 12px; background: #FFFBEB; border-bottom: 1px solid #FDE68A; font-size: 12px; color: #92400E; }
+    .ctrl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1px; background: #E2E8F0; }
+    .ctrl-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 10px; font-size: 12.5px; background: #fff; }
+    .ctrl-falla { background: #FEF2F2; }
+    .ctrl-name { color: #1E293B; }
+    .st-ok { color: #16A34A; font-weight: 700; white-space: nowrap; font-size: 12px; }
+    .st-falla { color: #DC2626; font-weight: 700; white-space: nowrap; font-size: 12px; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th { background: #1B2559; color: #fff; text-align: left; padding: 8px 10px; }
     td { padding: 8px 10px; border-bottom: 1px solid #E2E8F0; }
@@ -116,12 +205,9 @@ function generarEvidenciaHtml({ form, estacionFinal, nombre, email, fecha, equip
       <div><strong>Fecha de verificación:</strong><br>${fechaFmt}</div>
       <div><strong>Responsable:</strong><br>${escHtmlSrv(nombre)}</div>
       <div><strong>Correo:</strong><br>${escHtmlSrv(email)}</div>
-      <div><strong>Resultado:</strong><br><span style="color:#16A34A;font-weight:700">${okCount} OK</span> · <span style="color:#DC2626;font-weight:700">${fallaCount} Fallas</span></div>
+      <div><strong>Resultado:</strong><br><span style="color:#16A34A;font-weight:700">${okCount} OK</span> · <span style="color:#DC2626;font-weight:700">${fallaCount} Fallas</span>${controlesTotal > 0 ? `<br><small style="color:#64748B">${controlesOk}/${controlesTotal} controles OK</small>` : ''}</div>
     </div>
-    <table>
-      <thead><tr><th>#</th><th>Unidad / Ítem</th><th>Sección</th><th style="text-align:center">Estado</th><th>Observación</th></tr></thead>
-      <tbody>${rows}</tbody>
-    </table>
+    ${bodyHtml}
     ${observaciones?.trim() ? `<div class="obs"><strong>Observaciones generales:</strong><br>${escHtmlSrv(observaciones.trim())}</div>` : ''}
   </div>
 </body>
@@ -248,6 +334,7 @@ router.post('/public/:slug/responder', async (req, res) => {
 
     const equipos = []
     const desviosACrear = []
+    const detalleSecciones = []
     const tareasSet = new Set(planItem?.tareas || [])
 
     // Procesar cada sección según las respuestas recibidas
@@ -259,11 +346,19 @@ router.post('/public/:slug/responder', async (req, res) => {
         const unidades  = sec.unidades  || []
         const elementos = sec.elementos || []
         elementos.forEach(el => tareasSet.add(el))
+        const unidadesDetalle = []
 
         for (const unidad of unidades) {
           const marcados   = Array.isArray(respSec.porUnidad?.[unidad]) ? respSec.porUnidad[unidad] : []
           const obsUnidad  = (respSec.obsUnidad?.[unidad] || '').trim()
           const faltantes  = elementos.filter(el => !marcados.includes(el))
+
+          unidadesDetalle.push({
+            unidad,
+            ok:    faltantes.length === 0,
+            obs:   obsUnidad || null,
+            items: elementos.map(el => ({ nombre: el, ok: marcados.includes(el) }))
+          })
 
           if (faltantes.length === 0) {
             equipos.push({
@@ -287,8 +382,14 @@ router.post('/public/:slug/responder', async (req, res) => {
             })
           }
         }
+        detalleSecciones.push({
+          titulo:   sec.titulo || form.titulo,
+          tipo:     'checklist',
+          unidades: unidadesDetalle
+        })
       } else if (sec.tipo === 'sino') {
         const preguntas = sec.preguntas || []
+        const preguntasDetalle = []
         for (let pIdx = 0; pIdx < preguntas.length; pIdx++) {
           const preg    = preguntas[pIdx]
           const valor   = respSec.porPregunta?.[pIdx] // 'si' | 'no'
@@ -296,6 +397,11 @@ router.post('/public/:slug/responder', async (req, res) => {
           if (valor !== 'si' && valor !== 'no') {
             return res.status(400).json({ error: `Falta responder "${preg}" en "${sec.titulo}".` })
           }
+          preguntasDetalle.push({
+            pregunta: preg,
+            ok:       valor === 'si',
+            obs:      obsPreg || null
+          })
           if (valor === 'si') {
             equipos.push({
               codigo:      preg,
@@ -318,6 +424,11 @@ router.post('/public/:slug/responder', async (req, res) => {
             })
           }
         }
+        detalleSecciones.push({
+          titulo:    sec.titulo || form.titulo,
+          tipo:      'sino',
+          preguntas: preguntasDetalle
+        })
       }
     }
 
@@ -332,6 +443,7 @@ router.post('/public/:slug/responder', async (req, res) => {
       email:  email.trim(),
       fecha,
       equipos,
+      detalleSecciones,
       observaciones
     })
     const evidenciaBuffer = Buffer.from(evidenciaHtml, 'utf8')
