@@ -2495,6 +2495,8 @@ async function abrirModalFormulario(id = null) {
     document.getElementById('fm-codigo').value   = f.codigoRegistro || ''
     document.getElementById('fm-desc').value     = f.descripcion || ''
     document.getElementById('fm-elegir-peaje').checked = Boolean(f.permitirElegirEstacion)
+    const subEl = document.getElementById('fm-subsectores')
+    if (subEl) subEl.value = (f.opcionesSubsector || []).join('\n')
     const unoDiaEl = document.getElementById('fm-uno-por-dia')
     if (unoDiaEl) unoDiaEl.checked = Boolean(f.unoPorDiaPorEstacion)
     await cargarPlanItemsFormulario(f.planItemId?._id || f.planItemId || '')
@@ -2652,6 +2654,7 @@ document.getElementById('form-builder')?.addEventListener('submit', async e => {
     estacion,
     permitirElegirEstacion,
     opcionesEstacion:       permitirElegirEstacion ? ['Samborombón','Maipú','La Huella','Madariaga','Mar Chiquita','Berazategui','Bernal','Dock Sud','Hudson','Quilmes'] : [],
+    opcionesSubsector:      splitLines(document.getElementById('fm-subsectores')?.value),
     unoPorDiaPorEstacion,
     planItemId:             document.getElementById('fm-plan-item').value || null,
     secciones,

@@ -86,6 +86,7 @@ router.get('/public/:slug', async (req, res) => {
       estacion:               form.estacion,
       permitirElegirEstacion: form.permitirElegirEstacion,
       opcionesEstacion:       form.opcionesEstacion || [],
+      opcionesSubsector:      form.opcionesSubsector || [],
       planItem:               form.planItemId ? { _id: form.planItemId._id, equipo: form.planItemId.equipo } : null,
       secciones:              form.secciones || [],
       imagenesApoyo:          (form.imagenesApoyo || []).map(img => ({ _id: img._id, titulo: img.titulo || img.nombre || 'Imagen de apoyo' }))
@@ -117,9 +118,15 @@ router.post('/public/:slug/responder', async (req, res) => {
     const form = await Formulario.findOne({ slug: req.params.slug, activo: true })
     if (!form) return res.status(404).json({ error: 'Formulario no encontrado o desactivado' })
 
-    const { nombre, email, fecha, estacionElegida, respuestas = [], observaciones = '' } = req.body
+    const { nombre, email, fecha, estacionElegida, subsector, respuestas = [], observaciones = '' } = req.body
     if (!nombre?.trim() || !email?.trim() || !fecha) {
       return res.status(400).json({ error: 'Nombre y apellido, correo y fecha son obligatorios.' })
+    }
+
+    const opcionesSub = Array.isArray(form.opcionesSubsector) ? form.opcionesSubsector.filter(Boolean) : []
+    const subsectorFinal = subsector ? String(subsector).trim() : null
+    if (opcionesSub.length > 0 && (!subsectorFinal || !opcionesSub.includes(subsectorFinal))) {
+      return res.status(400).json({ error: 'Seleccioná el Peaje / Sentido.' })
     }
 
     const estacionFinal = (form.permitirElegirEstacion && estacionElegida)
@@ -290,6 +297,7 @@ router.post('/public/:slug/responder', async (req, res) => {
     const evidenciaHtml = generarEvidenciaHtml({
       form,
       estacionFinal,
+      subsector: subsectorFinal,
       nombre: nombre.trim(),
       email:  email.trim(),
       fecha,
@@ -303,6 +311,7 @@ router.post('/public/:slug/responder', async (req, res) => {
     // 1. Registrar la Inspección para que figure como REALIZADO en el Plan de Mantenimiento
     const insp = await Inspeccion.create({
       estacion:               estacionFinal,
+      subsector:              subsectorFinal,
       planItemId:             planItem?._id || form.planItemId || null,
       formularioId:           form._id,
       operador:               `${nombre.trim()} (${email.trim()})`,
@@ -321,10 +330,11 @@ router.post('/public/:slug/responder', async (req, res) => {
     // 2. Crear los Desvíos pendientes de completar por el Jefe de Estación
     const idsDesvios = []
     for (const d of desviosACrear) {
+      const obsConSubsector = subsectorFinal ? `[${subsectorFinal}] ${d.observacionFalla}` : d.observacionFalla
       const dev = await Desvio.create({
         codigoEquipo:           d.codigoEquipo,
         descripcionEquipo:      d.descripcionEquipo,
-        observacionFalla:       d.observacionFalla,
+        observacionFalla:       obsConSubsector,
         descripcionDesvio:      '',
         accionImplementar:      '',
         fechaEstimadaEjecucion: null,
@@ -412,7 +422,7 @@ router.post('/', authMW, upload.array('imagenesApoyo', 10), async (req, res) => 
       try { body = JSON.parse(req.body.datos) } catch { return res.status(400).json({ error: 'JSON inválido en datos' }) }
     }
 
-    const { titulo, codigoRegistro, descripcion, estacion, permitirElegirEstacion, opcionesEstacion, unoPorDiaPorEstacion, planItemId, secciones, titulosImagenes = [] } = body
+    const { titulo, codigoRegistro, descripcion, estacion, permitirElegirEstacion, opcionesEstacion, opcionesSubsector, unoPorDiaPorEstacion, planItemId, secciones, titulosImagenes = [] } = body
     if (!titulo?.trim() || !estacion) {
       return res.status(400).json({ error: 'Título y estación/sector son obligatorios' })
     }
@@ -438,6 +448,7 @@ router.post('/', authMW, upload.array('imagenesApoyo', 10), async (req, res) => 
       estacion,
       permitirElegirEstacion: Boolean(permitirElegirEstacion),
       opcionesEstacion:       Array.isArray(opcionesEstacion) ? opcionesEstacion : [],
+      opcionesSubsector:      Array.isArray(opcionesSubsector) ? opcionesSubsector.map(s => String(s).trim()).filter(Boolean) : [],
       unoPorDiaPorEstacion:   Boolean(unoPorDiaPorEstacion),
       planItemId:             planItemId || null,
       secciones,
@@ -467,7 +478,7 @@ router.put('/:id', authMW, upload.array('imagenesApoyo', 10), async (req, res) =
       try { body = JSON.parse(req.body.datos) } catch { return res.status(400).json({ error: 'JSON inválido en datos' }) }
     }
 
-    const { titulo, codigoRegistro, descripcion, estacion, permitirElegirEstacion, opcionesEstacion, unoPorDiaPorEstacion, planItemId, secciones, activo, mantenerImagenesIds, titulosImagenes = [] } = body
+    const { titulo, codigoRegistro, descripcion, estacion, permitirElegirEstacion, opcionesEstacion, opcionesSubsector, unoPorDiaPorEstacion, planItemId, secciones, activo, mantenerImagenesIds, titulosImagenes = [] } = body
 
     if (estacion && esRestringido(req.usuario) && !(req.usuario.estaciones || []).includes(estacion)) {
       return res.status(403).json({ error: 'Sin permiso para el sector seleccionado' })
@@ -479,6 +490,7 @@ router.put('/:id', authMW, upload.array('imagenesApoyo', 10), async (req, res) =
     if (estacion)                       form.estacion               = estacion
     if (permitirElegirEstacion !== undefined) form.permitirElegirEstacion = Boolean(permitirElegirEstacion)
     if (Array.isArray(opcionesEstacion)) form.opcionesEstacion      = opcionesEstacion
+    if (Array.isArray(opcionesSubsector)) form.opcionesSubsector    = opcionesSubsector.map(s => String(s).trim()).filter(Boolean)
     if (unoPorDiaPorEstacion !== undefined) form.unoPorDiaPorEstacion = Boolean(unoPorDiaPorEstacion)
     if (planItemId !== undefined)       form.planItemId             = planItemId || null
     if (Array.isArray(secciones))       form.secciones              = secciones

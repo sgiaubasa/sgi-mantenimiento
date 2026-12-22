@@ -16,6 +16,7 @@ const evidenciaSchema = new Schema({
 
 const inspeccionSchema = new Schema({
   estacion:              { type: String, required: true },
+  subsector:             { type: String, default: null },
   operador:              String,
   fecha:                 { type: Date, default: Date.now },
   planItemId:            { type: Schema.Types.ObjectId, ref: 'ItemPlan' },

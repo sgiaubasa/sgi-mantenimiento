@@ -12,7 +12,7 @@ function fechaArgentinaYMD(date) {
   return new Date(date).toLocaleDateString('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' })
 }
 
-function generarEvidenciaHtml({ form, estacionFinal, nombre, email, fecha, equipos = [], detalleSecciones = [], observaciones }) {
+function generarEvidenciaHtml({ form, estacionFinal, subsector = null, nombre, email, fecha, equipos = [], detalleSecciones = [], observaciones }) {
   const fechaFmt   = parseDateAR(fecha).toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', year: 'numeric' })
   const okCount    = equipos.filter(e => e.estado === 'correcto').length
   const fallaCount = equipos.filter(e => e.estado === 'falla').length
@@ -146,6 +146,7 @@ function generarEvidenciaHtml({ form, estacionFinal, nombre, email, fecha, equip
     </div>
     <div class="meta">
       <div><strong>Estación / Sector:</strong><br>${escHtmlSrv(estacionFinal)}</div>
+      ${subsector ? `<div><strong>Peaje / Sentido:</strong><br>${escHtmlSrv(subsector)}</div>` : ''}
       <div><strong>Fecha de verificación:</strong><br>${fechaFmt}</div>
       <div><strong>Responsable:</strong><br>${escHtmlSrv(nombre)}</div>
       <div><strong>Correo:</strong><br>${escHtmlSrv(email)}</div>
@@ -305,6 +306,7 @@ async function reconstruirEvidenciaFormularioHtml(insp, { Formulario, ItemPlan }
   return generarEvidenciaHtml({
     form: formObj,
     estacionFinal: insp.estacion,
+    subsector: insp.subsector || null,
     nombre,
     email,
     fecha,

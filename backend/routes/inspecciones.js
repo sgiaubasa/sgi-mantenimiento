@@ -569,7 +569,7 @@ router.delete('/:id', authMW, async (req, res) => {
 router.get('/:id/evidencia', authMW, async (req, res) => {
   try {
     const insp = await Inspeccion.findById(req.params.id)
-      .select('estacion fecha createdAt operador planItemId formularioId archivoNombre equipos tareasVerificadas observacionesGenerales evidenciaData evidenciaMimeType evidenciaNombre evidencias')
+      .select('estacion subsector fecha createdAt operador planItemId formularioId archivoNombre equipos tareasVerificadas observacionesGenerales evidenciaData evidenciaMimeType evidenciaNombre evidencias')
       .lean()
     if (!insp) return res.status(404).json({ error: 'Inspección no encontrada' })
     if (req.usuario.rol !== 'admin' && !(req.usuario.estaciones || []).includes('Todas')) {

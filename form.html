@@ -211,6 +211,16 @@
           </div>
         </div>` : ''
 
+      const subsectorSelectHtml = f.opcionesSubsector?.length ? `
+        <div class="field" style="margin-top:14px">
+          <label>Peaje <span class="req">*</span></label>
+          <div class="radio-grid">
+            ${f.opcionesSubsector.map(op => `
+              <label class="radio-pill"><input type="radio" name="subsectorElegido" value="${esc(op)}" required> ${esc(op)}</label>
+            `).join('')}
+          </div>
+        </div>` : ''
+
       const seccionesHtml = (f.secciones || []).map((sec, sIdx) => {
         if (sec.tipo === 'checklist') {
           const unidades  = sec.unidades  || []
@@ -297,6 +307,7 @@
               </div>
             </div>
             ${peajeSelectHtml}
+            ${subsectorSelectHtml}
           </div>
 
           ${imgsHtml}
@@ -379,11 +390,13 @@
       })
 
       const estRadio = document.querySelector('input[name="estacionElegida"]:checked')
+      const subRadio = document.querySelector('input[name="subsectorElegido"]:checked')
       const payload = {
         nombre:          document.getElementById('f-nombre').value.trim(),
         email:           document.getElementById('f-email').value.trim(),
         fecha:           document.getElementById('f-fecha').value,
         estacionElegida: estRadio ? estRadio.value : null,
+        subsector:       subRadio ? subRadio.value : null,
         respuestas,
         observaciones:   document.getElementById('f-obs').value.trim()
       }
