@@ -2480,6 +2480,12 @@ async function copiarLinkFormulario(slug) {
   }
 }
 
+function toggleOpcionesEstacionBuilder() {
+  const chk  = document.getElementById('fm-elegir-peaje')?.checked
+  const wrap = document.getElementById('fm-opciones-estacion-wrap')
+  if (wrap) wrap.style.display = chk ? 'block' : 'none'
+}
+
 async function abrirModalFormulario(id = null) {
   document.getElementById('form-builder').reset()
   document.getElementById('fm-id').value = id || ''
@@ -2495,6 +2501,11 @@ async function abrirModalFormulario(id = null) {
     document.getElementById('fm-codigo').value   = f.codigoRegistro || ''
     document.getElementById('fm-desc').value     = f.descripcion || ''
     document.getElementById('fm-elegir-peaje').checked = Boolean(f.permitirElegirEstacion)
+    const opsEst = Array.isArray(f.opcionesEstacion) ? f.opcionesEstacion : []
+    document.querySelectorAll('#fm-opciones-estacion-grid input').forEach(c => {
+      c.checked = opsEst.length ? opsEst.includes(c.value) : Boolean(f.permitirElegirEstacion)
+    })
+    toggleOpcionesEstacionBuilder()
     const subEl = document.getElementById('fm-subsectores')
     if (subEl) subEl.value = (f.opcionesSubsector || []).join('\n')
     const unoDiaEl = document.getElementById('fm-uno-por-dia')
@@ -2505,6 +2516,8 @@ async function abrirModalFormulario(id = null) {
     renderImagenesExistentesBuilder()
   } else {
     document.getElementById('modal-formulario-titulo').textContent = 'Nuevo Formulario Digital'
+    document.querySelectorAll('#fm-opciones-estacion-grid input').forEach(c => { c.checked = true })
+    toggleOpcionesEstacionBuilder()
     // Si el usuario tiene una única estación, pre-seleccionarla y cargar su plan
     const estSel = document.getElementById('fm-estacion')
     if (estSel.value) await cargarPlanItemsFormulario()
@@ -2646,6 +2659,7 @@ document.getElementById('form-builder')?.addEventListener('submit', async e => {
   }
 
   const permitirElegirEstacion = document.getElementById('fm-elegir-peaje').checked
+  const elegidas = Array.from(document.querySelectorAll('#fm-opciones-estacion-grid input:checked')).map(c => c.value)
   const unoPorDiaPorEstacion   = Boolean(document.getElementById('fm-uno-por-dia')?.checked)
   const datos = {
     titulo,
@@ -2653,7 +2667,7 @@ document.getElementById('form-builder')?.addEventListener('submit', async e => {
     descripcion:            document.getElementById('fm-desc').value.trim(),
     estacion,
     permitirElegirEstacion,
-    opcionesEstacion:       permitirElegirEstacion ? ['Samborombón','Maipú','La Huella','Madariaga','Mar Chiquita','Berazategui','Bernal','Dock Sud','Hudson','Quilmes'] : [],
+    opcionesEstacion:       permitirElegirEstacion ? (elegidas.length ? elegidas : ['Samborombón','Maipú','La Huella','Madariaga','Mar Chiquita','Berazategui','Bernal','Dock Sud','Hudson','Quilmes']) : [],
     opcionesSubsector:      splitLines(document.getElementById('fm-subsectores')?.value),
     unoPorDiaPorEstacion,
     planItemId:             document.getElementById('fm-plan-item').value || null,

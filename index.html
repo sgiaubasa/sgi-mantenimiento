@@ -464,6 +464,7 @@
                                     <option value="Madariaga">Madariaga</option>
                                     <option value="Operaciones">Operaciones</option>
                                     <option value="SVIA">SVIA</option>
+                                    <option value="BALP">BALP</option>
                                 </select>
                                 <button class="btn-secondary btn-sm" onclick="loadDesviosPendientes()">↺ Actualizar</button>
                             </div>
@@ -497,6 +498,7 @@
                                     <option value="Madariaga">Madariaga</option>
                                     <option value="Operaciones">Operaciones</option>
                                     <option value="SVIA">SVIA</option>
+                                    <option value="BALP">BALP</option>
                                 </select>
                                 <select id="hist-estado" style="font-size:13px;padding:6px 10px;border-radius:8px;border:1px solid #E0E5F2;background:var(--bg-color)" onchange="loadHistorialDesvios()">
                                     <option value="">Todos</option>
@@ -624,6 +626,7 @@
                                     <option value="Madariaga">Madariaga</option>
                                     <option value="Operaciones">Operaciones</option>
                                     <option value="SVIA">SVIA</option>
+                                    <option value="BALP">BALP</option>
                                 </select>
                                 <select id="dc-anio" class="repo-select" style="min-width:90px" onchange="loadDetalleCumpl()">
                                     <option value="2024">2024</option>
@@ -715,6 +718,7 @@
                                     <option value="Madariaga">Madariaga</option>
                                     <option value="Operaciones">Operaciones</option>
                                     <option value="SVIA">SVIA</option>
+                                    <option value="BALP">BALP</option>
                                 </select>
                                 <select id="indisp-filtro-estado" class="repo-select" onchange="loadIndisposiciones()">
                                     <option value="">Todos los estados</option>
@@ -755,6 +759,7 @@
                                     <option value="Madariaga">Madariaga</option>
                                     <option value="Operaciones">Operaciones</option>
                                     <option value="SVIA">SVIA</option>
+                                    <option value="BALP">BALP</option>
                                 </select>
                                 <button class="btn-secondary btn-sm" onclick="loadFormularios()">↺ Actualizar</button>
                                 <button class="btn-primary btn-sm" onclick="abrirModalFormulario()">+ Nuevo Formulario</button>
@@ -1353,6 +1358,7 @@
                                 <option value="Madariaga">Madariaga</option>
                                 <option value="Operaciones">Operaciones</option>
                                 <option value="SVIA">SVIA</option>
+                                <option value="BALP">BALP</option>
                             </select>
                         </div>
                         <div class="form-group">
@@ -1386,8 +1392,23 @@
 
                     <div class="form-group">
                         <label class="check-item" style="display:inline-flex;align-items:center;gap:8px;cursor:pointer">
-                            <input type="checkbox" id="fm-elegir-peaje"> Permitir que el supervisor elija el peaje al completar (ej: auditorías SVIA multipunto)
+                            <input type="checkbox" id="fm-elegir-peaje" onchange="toggleOpcionesEstacionBuilder()"> Permitir que el supervisor elija el peaje al completar (ej: auditorías SVIA / BALP multipunto)
                         </label>
+                        <div id="fm-opciones-estacion-wrap" style="display:none;margin-top:8px;padding:10px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px">
+                            <div style="font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:6px">Estaciones habilitadas para este formulario:</div>
+                            <div id="fm-opciones-estacion-grid" class="estaciones-check-grid">
+                                <label class="check-item"><input type="checkbox" value="Berazategui"> Berazategui</label>
+                                <label class="check-item"><input type="checkbox" value="Bernal"> Bernal</label>
+                                <label class="check-item"><input type="checkbox" value="Dock Sud"> Dock Sud</label>
+                                <label class="check-item"><input type="checkbox" value="Hudson"> Hudson</label>
+                                <label class="check-item"><input type="checkbox" value="Quilmes"> Quilmes</label>
+                                <label class="check-item"><input type="checkbox" value="Samborombón"> Samborombón</label>
+                                <label class="check-item"><input type="checkbox" value="La Huella"> La Huella</label>
+                                <label class="check-item"><input type="checkbox" value="Maipú"> Maipú</label>
+                                <label class="check-item"><input type="checkbox" value="Mar Chiquita"> Mar Chiquita</label>
+                                <label class="check-item"><input type="checkbox" value="Madariaga"> Madariaga</label>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="form-group">
@@ -1491,6 +1512,7 @@
                                 <option value="Madariaga">Madariaga</option>
                                 <option value="Operaciones">Operaciones</option>
                                 <option value="SVIA">SVIA</option>
+                                <option value="BALP">BALP</option>
                             </select>
                         </div>
                         <div class="form-group">
@@ -1569,6 +1591,6 @@
         </div>
     </div>
 
-    <script src="app.js?v=9"></script>
+    <script src="app.js?v=10"></script>
 </body>
 </html>

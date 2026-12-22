@@ -380,9 +380,16 @@ router.get('/', authMW, async (req, res) => {
     if (esRestringido(req.usuario)) {
       const allowed = req.usuario.estaciones || []
       if (estacion && !allowed.includes(estacion)) return res.json([])
-      filtro.estacion = estacion ? estacion : { $in: allowed }
+      const targetEstaciones = estacion ? [estacion] : allowed
+      filtro.$or = [
+        { estacion: { $in: targetEstaciones } },
+        { permitirElegirEstacion: true, opcionesEstacion: { $in: targetEstaciones } }
+      ]
     } else if (estacion) {
-      filtro.estacion = estacion
+      filtro.$or = [
+        { estacion },
+        { permitirElegirEstacion: true, opcionesEstacion: estacion }
+      ]
     }
 
     const forms = await Formulario.find(filtro)
@@ -405,8 +412,13 @@ router.get('/:id', authMW, async (req, res) => {
       .populate('planItemId', 'equipo codigoPrefix estacion')
       .lean()
     if (!form) return res.status(404).json({ error: 'Formulario no encontrado' })
-    if (esRestringido(req.usuario) && !(req.usuario.estaciones || []).includes(form.estacion)) {
-      return res.status(403).json({ error: 'Sin permiso para este sector' })
+    if (esRestringido(req.usuario)) {
+      const allowed = req.usuario.estaciones || []
+      const tieneAcceso = allowed.includes(form.estacion) ||
+        (form.permitirElegirEstacion && (form.opcionesEstacion || []).some(e => allowed.includes(e)))
+      if (!tieneAcceso) {
+        return res.status(403).json({ error: 'Sin permiso para este sector' })
+      }
     }
     res.json(form)
   } catch (e) {
