@@ -2202,41 +2202,85 @@ async function loadDetalleCumpl() {
 }
 
 async function verEvidencia(id, count) {
+  // Abrimos la pestaña sincrónicamente en el click para que el bloqueador de popups no la bloquee tras el fetch
+  const win = window.open('', '_blank')
+  if (win) {
+    try {
+      win.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Cargando evidencia...</title></head><body style="font-family:sans-serif;padding:24px;color:#334155">Cargando evidencia...</body></html>')
+      win.document.close()
+    } catch { /* ignorar si la pestaña restringe escritura */ }
+  }
+  const cerrarWinSiVacia = () => { if (win && !win.closed) try { win.close() } catch {} }
+
   try {
     const token = localStorage.getItem('sgi_token')
     const total = count || 1
 
     if (total === 1) {
       const res = await fetch(`${API_URL}/inspecciones/${id}/evidencia?idx=0`, { headers: { Authorization: `Bearer ${token}` } })
-      if (!res.ok) { showNotification('Esta verificación no tiene evidencia adjunta.', 'error'); return }
-      window.open(URL.createObjectURL(await res.blob()), '_blank')
+      if (!res.ok) {
+        cerrarWinSiVacia()
+        showNotification('Esta verificación no tiene evidencia adjunta.', 'error')
+        return
+      }
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      if (win && !win.closed) {
+        win.location.replace(url)
+      } else {
+        const opened = window.open(url, '_blank')
+        if (!opened) {
+          const disp = res.headers.get('Content-Disposition') || ''
+          const match = disp.match(/filename="?([^";]+)"?/i)
+          const a = document.createElement('a')
+          a.href = url
+          a.download = match ? decodeURIComponent(match[1]) : 'evidencia'
+          document.body.appendChild(a)
+          a.click()
+          a.remove()
+        }
+      }
       return
     }
 
-    // Múltiples imágenes: abrimos UNA pestaña con galería
+    // Múltiples archivos: abrimos UNA pestaña con galería (imágenes y PDFs/HTML)
     const blobs = []
     for (let idx = 0; idx < total; idx++) {
       const res = await fetch(`${API_URL}/inspecciones/${id}/evidencia?idx=${idx}`, { headers: { Authorization: `Bearer ${token}` } })
       if (!res.ok) break
       blobs.push(await res.blob())
     }
-    if (!blobs.length) { showNotification('Sin evidencia adjunta.', 'error'); return }
+    if (!blobs.length) {
+      cerrarWinSiVacia()
+      showNotification('Sin evidencia adjunta.', 'error')
+      return
+    }
 
     const items = blobs.map((b, i) => {
       const url = URL.createObjectURL(b)
-      return b.type.startsWith('image/')
-        ? `<div class="item"><p>Imagen ${i + 1} de ${blobs.length}</p><img src="${url}"></div>`
-        : `<div class="item"><p>Archivo ${i + 1} de ${blobs.length}</p><embed src="${url}" type="${b.type}" style="width:100%;height:85vh"></div>`
+      const mime = (b.type || '').split(';')[0].trim()
+      if (mime.startsWith('image/')) {
+        return `<div class="item"><p>Imagen ${i + 1} de ${blobs.length} · <a href="${url}" download="evidencia-${i + 1}">Descargar</a></p><img src="${url}"></div>`
+      }
+      return `<div class="item"><p>Archivo ${i + 1} de ${blobs.length} · <a href="${url}" target="_blank">Abrir aparte</a> · <a href="${url}" download="evidencia-${i + 1}">Descargar</a></p><iframe src="${url}" style="width:100%;height:85vh;border:none;border-radius:8px;background:#fff"></iframe></div>`
     }).join('')
 
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Evidencias (${blobs.length})</title>
       <style>*{box-sizing:border-box}body{margin:0;background:#1a1a2e;font-family:sans-serif;display:flex;flex-direction:column;align-items:center;gap:20px;padding:20px}
-      .item{width:100%;max-width:900px;display:flex;flex-direction:column;align-items:center;gap:8px}
-      .item p{color:#aaa;margin:0;font-size:13px}.item img{max-width:100%;border-radius:8px;box-shadow:0 4px 20px rgba(0,0,0,.5)}</style>
+      .item{width:100%;max-width:960px;display:flex;flex-direction:column;align-items:center;gap:8px}
+      .item p{color:#cbd5e1;margin:0;font-size:13px}.item a{color:#93c5fd;text-decoration:none}.item img{max-width:100%;border-radius:8px;box-shadow:0 4px 20px rgba(0,0,0,.5)}</style>
       </head><body>${items}</body></html>`
     const pageBlob = new Blob([html], { type: 'text/html' })
-    window.open(URL.createObjectURL(pageBlob), '_blank')
-  } catch { showNotification('Error al cargar evidencia.', 'error') }
+    const pageUrl = URL.createObjectURL(pageBlob)
+    if (win && !win.closed) {
+      win.location.replace(pageUrl)
+    } else {
+      window.open(pageUrl, '_blank')
+    }
+  } catch {
+    cerrarWinSiVacia()
+    showNotification('Error al cargar evidencia.', 'error')
+  }
 }
 
 // ─── Modal: Editar inspección (admin) ────────────────────────────────────────

@@ -565,6 +565,20 @@ router.delete('/:id', authMW, async (req, res) => {
   }
 })
 
+// Convierte BSON Binary / TypedArray / Buffer (de consultas .lean()) en Node.js Buffer
+// para evitar que Express serialice binarios (PDF, imágenes) como JSON/base64.
+function toNodeBuffer(raw) {
+  if (!raw) return null
+  if (Buffer.isBuffer(raw)) return raw
+  if (raw.buffer && (Buffer.isBuffer(raw.buffer) || ArrayBuffer.isView(raw.buffer) || raw.buffer instanceof ArrayBuffer)) {
+    const buf = Buffer.isBuffer(raw.buffer) ? raw.buffer : Buffer.from(raw.buffer)
+    return typeof raw.position === 'number' ? buf.subarray(0, raw.position) : buf
+  }
+  if (Array.isArray(raw.data)) return Buffer.from(raw.data)
+  if (ArrayBuffer.isView(raw) || raw instanceof ArrayBuffer) return Buffer.from(raw)
+  return Buffer.from(raw)
+}
+
 // ─── GET /:id/evidencia ───────────────────────────────────────────────────────
 router.get('/:id/evidencia', authMW, async (req, res) => {
   try {
@@ -582,22 +596,22 @@ router.get('/:id/evidencia', authMW, async (req, res) => {
     // Si hay array de evidencias y se pide un índice válido, servir desde ahí
     if (insp.evidencias?.length > 0) {
       const ev = insp.evidencias[idx] || insp.evidencias[0]
-      if (!ev?.data) return res.status(404).json({ error: 'Sin evidencia' })
+      const evBuf = toNodeBuffer(ev?.data)
+      if (!evBuf || !evBuf.length) return res.status(404).json({ error: 'Sin evidencia' })
       res.set('Content-Type', ev.mimeType || 'application/octet-stream')
       res.set('Content-Disposition', `inline; filename="${encodeURIComponent(ev.nombre || 'evidencia')}"`)
-      return res.send(ev.data)
+      return res.send(evBuf)
     }
-    // Fallback: compatibilidad con inspecciones antiguas
-    if (!insp.evidenciaData) return res.status(404).json({ error: 'Sin evidencia registrada' })
+    // Fallback: compatibilidad con inspecciones antiguas o verificación manual
+    const fallbackBuf = toNodeBuffer(insp.evidenciaData)
+    if (!fallbackBuf || !fallbackBuf.length) return res.status(404).json({ error: 'Sin evidencia registrada' })
 
     // Si es evidencia HTML de un formulario digital en formato antiguo (sin desglose ítem por ítem),
     // reconstruirla dinámicamente para que también muestre cada control por Cabina / Vía.
     const isFormHtml = (insp.evidenciaMimeType || '').includes('text/html') &&
       (insp.archivoNombre || '').startsWith('Formulario digital:')
     if (isFormHtml) {
-      const rawHtml = Buffer.isBuffer(insp.evidenciaData)
-        ? insp.evidenciaData.toString('utf8')
-        : Buffer.from(insp.evidenciaData.buffer || insp.evidenciaData).toString('utf8')
+      const rawHtml = fallbackBuf.toString('utf8')
       if (!rawHtml.includes('ctrl-grid')) {
         try {
           const rebuilt = await reconstruirEvidenciaFormularioHtml(insp, { Formulario, ItemPlan })
@@ -610,7 +624,7 @@ router.get('/:id/evidencia', authMW, async (req, res) => {
 
     res.set('Content-Type', insp.evidenciaMimeType || 'application/octet-stream')
     res.set('Content-Disposition', `inline; filename="${encodeURIComponent(insp.evidenciaNombre || 'evidencia')}"`)
-    res.send(insp.evidenciaData)
+    res.send(fallbackBuf)
   } catch (e) {
     res.status(500).json({ error: e.message })
   }
